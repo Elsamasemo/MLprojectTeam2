@@ -128,9 +128,6 @@ A readable copy without the model goes to `outputs/classification/selected_model
   - `POST /api/classification/predict`: prediction for one booking using the saved pipeline
   - `GET /api/classification/figure/{name}`: the saved figures
 
-*[Insert screenshots: (1) selected model + test metrics, (2) prediction form with a result, (3) comparison tables, (4) figures.]*
-
----
 
 ### Reproduce
 ```
