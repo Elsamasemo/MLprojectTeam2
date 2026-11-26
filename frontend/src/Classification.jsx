@@ -96,7 +96,7 @@ export default function Classification() {
           {sel ? (
             <>
               <p><b>{sel.model_name}</b> ({sel.config}) · CV F1 {pct(sel.cv_f1)}</p>
-              <p className="field-note">Params: {JSON.stringify(sel.params)}</p>
+             <p className="field-note" style={{ wordBreak: "break-all" }}>Params: {JSON.stringify(sel.params)}</p>
               <Table
                 rows={[sel.test]}
                 columns={[["test_accuracy", "Acc"], ["test_precision", "Prec"], ["test_recall", "Rec"],
