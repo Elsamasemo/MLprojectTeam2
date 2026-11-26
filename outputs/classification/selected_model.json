@@ -1,0 +1,52 @@
+{
+  "cleaning_params": {
+    "mode_MarketSegment": "Online TA",
+    "mode_DistributionChannel": "TA/TO"
+  },
+  "features": [
+    "LeadTime",
+    "ArrivalDateWeekNumber",
+    "ArrivalDateDayOfMonth",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "HasCompany",
+    "TotalNights",
+    "TotalGuests",
+    "ArrivalDateMonth",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "ReservedRoomType",
+    "DepositType",
+    "Agent",
+    "CustomerType"
+  ],
+  "threshold": 0.5,
+  "model_name": "XGBoost",
+  "config": "tuned_3",
+  "params": {
+    "colsample_bytree": 0.6280341613806619,
+    "learning_rate": 0.011474276591948267,
+    "max_depth": 9,
+    "min_child_weight": 3,
+    "n_estimators": 774,
+    "scale_pos_weight": 1.9,
+    "subsample": 0.7901480892728447
+  },
+  "target": "IsCanceled",
+  "selection_metric": "cv_f1",
+  "cv_f1": 0.6040152206449161,
+  "test": {
+    "test_accuracy": 0.70709339322478,
+    "test_precision": 0.5088652482269503,
+    "test_recall": 0.7152647975077882,
+    "test_f1": 0.5946645946645946,
+    "test_roc_auc": 0.7894415191957983,
+    "test_pr_auc": 0.6341417968037589
+  }
+}
