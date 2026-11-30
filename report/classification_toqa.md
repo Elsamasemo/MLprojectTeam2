@@ -50,6 +50,43 @@ categorical (8)  → SimpleImputer(most_frequent) → OneHotEncoder(min_frequenc
 - **`min_frequency=100`:** categories with fewer than 100 training rows (e.g. rare agents) are merged into one "infrequent" column. After encoding there are 83 input columns.
 - **`handle_unknown`:** a category never seen in training (e.g. a new agent entered in the GUI) is mapped to the infrequent column instead of raising an error.
 
+### B.2.4 Exploratory analysis (training set only)
+
+All EDA for this task was done on the **training split only**, so the test set stays unseen. Command: `python -m src.classification eda`.
+
+**Class balance.** 29,792 bookings were not cancelled and 12,828 were cancelled (30.1%). The classes are imbalanced, which is why we use F1 instead of accuracy and try class weighting in every model (`eda_class_balance.png`).
+
+**Cancellation rate by feature** (`eda_cancel_rate_by_category.png`, `eda_cancel_rate_by_number.png`):
+
+| Feature | Finding |
+|---|---|
+| DepositType | Non Refund 96.9% cancelled (653 rows), No Deposit 29.0%. This is the strongest single signal. |
+| LeadTime | The cancel rate rises steadily with lead time: 10.7% for 0–7 days, 49.0% for more than a year. |
+| PreviousCancellations | Guests with exactly 1 earlier cancellation cancel 79.9% of the time (787 rows). |
+| MarketSegment | Online TA 36.2% vs Corporate 12.2% and Complementary 9.9%. |
+| CustomerType | Transient 32.5% vs Group 9.1%. |
+| IsRepeatedGuest | Repeated guests 11.5% vs new guests 30.7%. |
+| DistributionChannel | TA/TO 33.1% vs Direct 15.8%. |
+| ArrivalDateMonth | Small differences (25–35%), so the season matters less than the booking type. |
+
+These patterns match what we expect from hotel bookings, and none of these features is filled in after the booking is made.
+
+**Skewness and outliers** (`eda_skew_outliers.csv`, `eda_numeric_distributions.png`, `eda_boxplots.png`). Outliers were counted with the IQR rule (value > Q3 + 1.5·IQR):
+
+| Feature | Skewness | Outliers (IQR) | Max |
+|---|---|---|---|
+| PreviousCancellations | 23.2 | 2.2% | 21 |
+| PreviousBookingsNotCanceled | 19.1 | 2.8% | 72 |
+| TotalNights | 3.3 | 2.2% | 48 |
+| StaysInWeekNights | 2.6 | 1.3% | 34 |
+| LeadTime | 1.6 | 3.2% | 629 |
+
+**Decision on outliers.** We kept them. They are real bookings, not data errors: a 629-day lead time or a 48-night stay is unusual but possible. Removing them would also mean removing the same kind of bookings at prediction time. The only rows we removed were the 122 bookings with zero guests, which are invalid.
+
+**Decision on skewness.**
+- *Tree models (Random Forest, XGBoost):* no transform needed. Trees split on thresholds, so any order-preserving transform such as a log gives exactly the same splits.
+- *Logistic Regression:* we tested `log1p` on the five most skewed features with the balanced Logistic Regression and the same 5 folds (`eda_log_transform_check.csv`). F1 went from 0.578 to 0.594 and ROC-AUC from 0.749 to 0.760. So the log transform does help the linear model a little. We did **not** add it to the final pipeline, because the deployed model is XGBoost, where it changes nothing, and Logistic Regression stays clearly below the tree models either way (0.594 vs 0.604). We report it as a possible improvement for the linear model.
+
 ## B.3 Leakage audit – classification
 
 Evidence is computed on the de-duplicated data (`outputs/classification/leakage_evidence.txt`, produced by `python -m src.classification audit`).
@@ -124,6 +161,7 @@ All comparisons use each model's best tuned configuration and the same 5 folds. 
 ### Reproduce
 ```
 python -m src.classification audit
+python -m src.classification eda
 python -m src.classification train --model logistic_regression
 python -m src.classification pca_lda      # after Random Forest results exist
 ```
