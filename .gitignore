@@ -6,3 +6,4 @@ artifacts/
 frontend/node_modules/
 frontend/runs/
 frontend/models/
+frontend/dist/

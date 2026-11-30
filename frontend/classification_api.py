@@ -1,5 +1,6 @@
-
+import ast
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -8,11 +9,12 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:          # so "src.classification" can be imported
+if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.classification.config import OUT_DIR             # noqa: E402
-from src.classification.predict import INPUT_FIELDS, predict_bookings  # noqa: E402
+from src.classification.config import OUT_DIR
+from src.classification.models import ALL_MODELS
+from src.classification.predict import INPUT_FIELDS, predict_bookings
 
 router = APIRouter(prefix="/api/classification", tags=["classification"])
 
@@ -30,26 +32,65 @@ CHOICES = {
 }
 
 
-def _csv(name):
+def read_csv(name):
     p = OUT_DIR / name
     return pd.read_csv(p).round(4).to_dict(orient="records") if p.exists() else []
 
 
+def clean_params(text):
+    text = re.sub(r"np\.float64\(([^)]*)\)", r"\1", text)
+    params = ast.literal_eval(text)
+    out = {}
+    for k, v in params.items():
+        out[k.replace("model__", "")] = round(v, 4) if isinstance(v, float) else v
+    return out
+
+
 @router.get("/summary")
 def summary():
-
     sel = OUT_DIR / "selected_model.json"
     return {
         "selected": json.loads(sel.read_text()) if sel.exists() else None,
-        "comparison": _csv("model_comparison.csv"),
-        "test": _csv("test_results.csv"),
-        "pca_lda": _csv("pca_lda_comparison.csv"),
+        "comparison": read_csv("model_comparison.csv"),
+        "test": read_csv("test_results.csv"),
+        "pca_lda": read_csv("pca_lda_comparison.csv"),
+    }
+
+
+@router.get("/models")
+def models():
+    return [{"key": k, "name": spec.NAME, "n_iter": spec.N_ITER} for k, spec in ALL_MODELS.items()]
+
+
+@router.get("/trials/{model}")
+def trials(model: str, top: int = 10):
+    if model not in ALL_MODELS:
+        raise HTTPException(404, "unknown model")
+    p = OUT_DIR / f"search_trials_{model}.csv"
+    if not p.exists():
+        return {"model": model, "n_trials": 0, "trials": []}
+    df = pd.read_csv(p).sort_values("mean_test_score", ascending=False).reset_index(drop=True)
+    rows = []
+    for i, r in df.head(top).iterrows():
+        rows.append({
+            "rank": i + 1,
+            "cv_f1": round(r["mean_test_score"], 4),
+            "std": round(r["std_test_score"], 4),
+            "params": clean_params(r["params"]),
+        })
+    return {"model": model, "n_trials": len(df), "trials": rows}
+
+
+@router.get("/eda")
+def eda():
+    return {
+        "skew_outliers": read_csv("eda_skew_outliers.csv"),
+        "log_check": read_csv("eda_log_transform_check.csv"),
     }
 
 
 @router.get("/fields")
 def fields():
-    """Input form definition: default value + dropdown options."""
     return [{"name": k, "default": v, "type": "int" if isinstance(v, int) else "str",
              "choices": CHOICES.get(k)} for k, v in INPUT_FIELDS.items()]
 

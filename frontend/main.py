@@ -1,7 +1,4 @@
-"""Smart Mind - Hotel Reservation (City Hotel H2) ADR regression backend.
-Run: uvicorn main:app --reload
-Needs: pip install fastapi uvicorn python-multipart pandas scikit-learn joblib xgboost
-"""
+
 import io
 import json
 import threading
@@ -31,7 +28,7 @@ from sklearn.svm import SVR
 from sklearn.tree import DecisionTreeRegressor
 
 app = FastAPI(title="InnSight - Hotel Analytics")
-from classification_api import router as classification_router  # noqa: E402
+from classification_api import router as classification_router
 app.include_router(classification_router)
 HERE = Path(__file__).parent
 EDA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\Regression\eda_output")
