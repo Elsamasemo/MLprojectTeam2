@@ -10,6 +10,7 @@ def main():
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("audit", help="data check + leakage evidence")
     sub.add_parser("prepare", help="run cleaning and print the log")
+    sub.add_parser("eda", help="plots, skewness and outliers on the training set")
     t = sub.add_parser("train", help="baseline + 3 tuned configs for a model")
     t.add_argument("--model", required=True, choices=list(ALL_MODELS) + ["all"])
     sub.add_parser("pca_lda", help="original vs PCA vs LDA")
@@ -24,6 +25,9 @@ def main():
         from src.classification.data import prepare_data
         train, test, params = prepare_data()
         print("train", train.shape, "| test", test.shape, "| learned params", params)
+    elif args.command == "eda":
+        from src.classification.eda import run_eda
+        run_eda()
     elif args.command == "train":
         from src.classification.data import prepare_data, to_xy
         from src.classification.experiment import run_model
