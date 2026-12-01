@@ -1,6 +1,7 @@
 
 import json
 
+import joblib
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -9,7 +10,7 @@ import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
-from src.classification.config import OUT_DIR, SEED
+from src.classification.config import ARTIFACT_DIR, FEATURES, OUT_DIR, SEED
 from src.classification.data import prepare_data, to_xy
 from src.classification.experiment import run_cv
 from src.classification.models import logistic_regression, random_forest
@@ -94,4 +95,24 @@ def run_dimred():
     fig.savefig(OUT_DIR / "figures" / "pca_lda_comparison.png", dpi=130)
     plt.close(fig)
     print("saved pca_lda_comparison.csv and figures/pca_lda_comparison.png")
+
+    save_dimred_pipelines(X, y, n_keep)
     return table
+
+
+def save_dimred_pipelines(X, y, n_keep):
+    ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+    jobs = [
+        ("lr_pca", logistic_regression, [("pca", PCA(n_components=n_keep, random_state=SEED))]),
+        ("rf_pca", random_forest, [("pca", PCA(n_components=n_keep, random_state=SEED))]),
+        ("lr_lda", logistic_regression, [("lda", LinearDiscriminantAnalysis(n_components=1))]),
+    ]
+    for name, spec, extra in jobs:
+        params = best_params(spec)
+        pipe = make_pipeline(spec.make_model(**params), scale=True, extra_steps=extra)
+        pipe.fit(X, y)
+        bundle = {"pipeline": pipe, "model_name": spec.NAME, "params": params,
+                  "features": FEATURES, "reduction": extra[0][0], "n_components": extra[0][1].n_components}
+        path = ARTIFACT_DIR / f"{name}.joblib"
+        joblib.dump(bundle, path)
+        print(f"saved {path.name}")

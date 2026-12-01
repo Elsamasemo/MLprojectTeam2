@@ -156,6 +156,13 @@ All comparisons use each model's best tuned configuration and the same 5 folds. 
 - *LDA keeps most of the performance with a single feature* (F1 0.569 vs 0.578), because its one component is chosen specifically to separate the two classes.
 - **Conclusion:** the deployed models use the original feature space.
 
+**Saved artifacts.** The fitted PCA and LDA pipelines are also saved, so they can be reused without refitting. `pca_lda` fits each one on the full training set and writes it to `artifacts/classification/`:
+- `lr_pca.joblib`: preprocessing + PCA (24 components) + Logistic Regression
+- `rf_pca.joblib`: preprocessing + PCA (24 components) + Random Forest
+- `lr_lda.joblib`: preprocessing + LDA (1 component) + Logistic Regression
+
+Each file holds the whole pipeline, so the scaler, encoder and PCA/LDA learned on train are applied to new data in the same way. Like the main model, these files are not in git and are regenerated with the command below.
+
 ---
 
 ### Reproduce
