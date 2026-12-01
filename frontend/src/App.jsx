@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import DatasetExplorer from "./DatasetExplorer";
+import Classification from "./Classification";
 import {
   Activity,
   BarChart3,
@@ -502,11 +503,12 @@ export default function App() {
               />
             </>
           )}
-
+          {activePage === "Classification" && <Classification />}
           {![
             "Overview",
             "Dataset Explorer",
             "Regression",
+            "Classification",
           ].includes(activePage) && (
             <section className="empty-workspace">
               <div className="empty-workspace-icon">

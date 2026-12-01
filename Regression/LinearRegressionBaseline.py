@@ -20,7 +20,8 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 # 1. SETTINGS (given)
 # ============================================================
 
-OUT_DIR = Path("/content/cleaned")
+#OUT_DIR = Path("/content/cleaned")
+OUT_DIR = Path(r"C:\Users\user\ML\MLprojectTeam2\data\cleaned")
 
 VARIANT = "combined_best_features"
 EXPERIMENT = "keep_all"
@@ -249,7 +250,7 @@ def top_coefficients(pipe, n=20):
 
 if __name__ =="__main__":
     print("main cell started")
-    train, val = load_data("b", "keep_all")
+    train, val = load_data("base", "keep_all")
     train = filter_train(train)
     X_tr, y_tr, w_tr = split_xy(train)
     X_va, y_va, _ = split_xy(val)
@@ -276,4 +277,6 @@ if __name__ =="__main__":
         {"Model": "Linear regression, no feature transforms", **metrics_no},
         {"Model": "Linear regression, log/sqrt transforms", **metrics_yes},
     ])
-    display(results.round(3))
+    #display(results.round(3))
+    print(results.round(3).to_string(index=False))
+    

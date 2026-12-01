@@ -1,0 +1,85 @@
+====================================================================== 
+DATA CHECK
+======================================================================
+raw shape (79330, 31) | exact duplicates 25,902 | after dedup 53,428
+overall cancel rate 0.300
+
+placeholder counts ('NULL' / 'NA' / 'Undefined'):
+  Children               4
+  Country                6
+  MarketSegment          2
+  DistributionChannel    4
+
+numeric ranges:
+                                min     50%     max
+IsCanceled                      0.0     0.0     1.0
+LeadTime                        0.0    50.0   629.0
+ArrivalDateYear              2015.0  2016.0  2017.0
+ArrivalDateWeekNumber           1.0    27.0    53.0
+ArrivalDateDayOfMonth           1.0    16.0    31.0
+StaysInWeekendNights            0.0     1.0    16.0
+StaysInWeekNights               0.0     2.0    41.0
+Adults                          0.0     2.0     4.0
+Babies                          0.0     0.0    10.0
+IsRepeatedGuest                 0.0     0.0     1.0
+PreviousCancellations           0.0     0.0    21.0
+PreviousBookingsNotCanceled     0.0     0.0    72.0
+BookingChanges                  0.0     0.0    21.0
+DaysInWaitingList               0.0     0.0   391.0
+ADR                             0.0   105.3  5400.0
+RequiredCarParkingSpaces        0.0     0.0     3.0
+TotalOfSpecialRequests          0.0     1.0     5.0
+
+====================================================================== 
+LEAKAGE EVIDENCE (cancel rate per value)
+======================================================================
+
+[direct] ReservationStatus -> is the label itself:
+                    rows  cancel_rate
+ReservationStatus                    
+Check-Out          37379          0.0
+Canceled           15301          1.0
+No-Show              748          1.0
+
+[indirect] AssignedRoomType differs from ReservedRoomType (room is assigned at check-in):
+               rows  cancel_rate
+room_changed                    
+False         47336        0.332
+True           6092        0.052
+
+[indirect] Country - top 6 (paper: nationality corrected at check-in):
+          rows  cancel_rate
+Country                    
+PRT      13215        0.370
+FRA       7412        0.209
+GBR       4528        0.287
+DEU       4467        0.208
+ESP       3784        0.295
+ITA       2647        0.379
+
+[indirect] BookingChanges > 0 (counted until check-in or cancellation):
+              rows  cancel_rate
+has_changes                    
+False        44584        0.327
+True          8844        0.164
+
+[borderline] RequiredCarParkingSpaces > 0:
+          rows  cancel_rate
+parking                    
+False    51532        0.311
+True      1896        0.000
+
+[borderline] TotalOfSpecialRequests > 0:
+           rows  cancel_rate
+requests                    
+True      27069        0.220
+False     26359        0.383
+
+[borderline] ADR == 0:
+           rows  cancel_rate
+adr_zero                    
+False     52351        0.304
+True       1077        0.102
+
+[direct] ReservationStatusDate: a cancellation is dated BEFORE arrival, a check-out AFTER, so the date alone reveals the label.
+  rows with a status date: 53,428
