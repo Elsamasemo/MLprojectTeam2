@@ -14,7 +14,14 @@ WEAK_FEATURES = ["HasWaitingList", "HasParking", "HasPrevBookingsNotCanceled"]
 LEAD_BINS = [-1, 7, 30, 90, 180, np.inf]
 LEAD_LABELS = ["0-7", "8-30", "31-90", "91-180", "180+"]
 MIN_COMBO = 30
-COMBOS = {}
+COMBOS = {
+    "combo_agent30_country20": ["agent_top30", "country_top20"],
+    "combo_agent30_segcust": ["agent_top30", "inter_segment_customer"],
+    "combo_agent30_country20_segcust": ["agent_top30", "country_top20", "inter_segment_customer"],
+    "combo_agent30_country20_segcust_season": ["agent_top30", "country_top20", "inter_segment_customer", "season_added"],
+    "combo_agent30_country20_segcust_noassigned": ["agent_top30", "country_top20", "inter_segment_customer", "assigned_none"],
+    "combo_best_all": ["agent_top30", "country_top20", "inter_segment_customer", "season_added", "assigned_none"],
+}
 
 @dataclass #instead of constructor
 class Variant:
@@ -127,7 +134,7 @@ def company_top(k):
         top = set(company(train, "train").dropna().value_counts().head(k).index)
         def f(df, part):
             c = company(df, part)
-            grp = c.where(c.isin(top), "OtherCompany").mask(c.isna(), "None")
+            grp = c.where(c.isin(top), "OtherCompany").mask(c.isna(), "No Company")
             return df.assign(CompanyGroup=grp.astype("string"))
         return f(train, "train"), f(test, "test")
     return build
@@ -289,7 +296,7 @@ def all_variants():
     add("date_index_month", "T3_date", date_index_month)
     add("season_added", "T3_date", season_added)
 
-    for k in (10, 20, 30):
+    for k in (10, 20, 30, 40, 50):
         add(f"agent_top{k}", "T4_agent", agent_topk(k))
     add("agent_target_encoding", "T4_agent", identity,
         {"target_encode": ["Agent"]}, "in-fold smoothed target encoding")

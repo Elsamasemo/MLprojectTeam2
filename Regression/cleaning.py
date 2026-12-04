@@ -56,7 +56,6 @@ def load_raw(path):
     raw.insert(0, "RowID", range(len(raw)))
     return raw
 
-
 def add_group_id(raw):
     key = raw.drop(columns=[c for c in GROUP_KEY_EXCLUDE if c in raw.columns]).copy()
     for c in key.columns:
@@ -66,7 +65,6 @@ def add_group_id(raw):
     out["GroupID"] = pd.factorize(pd.MultiIndex.from_frame(key), sort=False)[0]
     return out #make rows as (,) and give them labels base 0 and return labels(idx) without values(,)
 
-
 def group_train_test_split(raw, test_size=TEST_SIZE, random_state=RANDOM_STATE):
     splitter = GroupShuffleSplit(
         n_splits=1, test_size=test_size, random_state=random_state
@@ -74,7 +72,6 @@ def group_train_test_split(raw, test_size=TEST_SIZE, random_state=RANDOM_STATE):
     train_idx, test_idx = next(splitter.split(raw, groups=raw["GroupID"]))
     return raw.iloc[train_idx].copy(), raw.iloc[test_idx].copy()
 #split by gID, next returns fisrt available one
-
 
 def clean_base(raw, is_train, params=None):
     if "RowID" not in raw.columns:
@@ -247,12 +244,10 @@ if __name__ == "__main__":
     test_keys = pd.MultiIndex.from_frame(test[features])
 
     overlap = test_keys.isin(train_keys)
-
     # print("\n========== TRAIN/TEST FEATURE OVERLAP ==========")
     # print(f"Test rows: {len(test):,}")
     # print(f"Test rows with features already in train: {overlap.sum():,}")
     # print(f"Percentage: {overlap.mean() * 100:.2f}%")
-
 
     for name, d in [("train", train), ("test", test)]:
         print(f"\n{name}: {d.shape}  problems: {validate(d) or 'None'}")
