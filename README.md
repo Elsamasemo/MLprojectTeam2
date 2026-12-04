@@ -23,12 +23,14 @@ pip install -r requirements.txt
 ### Run (from the repo root)
 ```
 python -m src.classification audit                              # data check + leakage evidence
+python -m src.classification eda                                # plots, skewness, outliers (train only)
 python -m src.classification train --model logistic_regression  # Toqa
 python -m src.classification train --model random_forest        # Sama
 python -m src.classification train --model xgboost              # Sama
 python -m src.classification pca_lda                            # PCA / LDA comparison
 python -m src.classification final                              # compare, test once, save model
 python -m src.classification predict                            # predict one booking
+python -m unittest discover tests                               # run the tests
 ```
 Results: `outputs/classification/`. Saved model: `artifacts/classification/` (not in git; regenerate with `final`).
 

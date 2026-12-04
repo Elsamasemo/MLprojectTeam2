@@ -124,9 +124,29 @@ A readable copy without the model goes to `outputs/classification/selected_model
 - CLI: `python -m src.classification predict` asks for the 20 booking fields.
 - GUI: the InnSight **Classification** page (`frontend/src/Classification.jsx`), backed by FastAPI endpoints in `frontend/classification_api.py`:
   - `GET /api/classification/summary`: selected model, the 12-run comparison, test results, PCA/LDA table
+  - `GET /api/classification/models`: the three models and how many search trials each one ran
+  - `GET /api/classification/trials/{model}`: the RandomizedSearchCV trials of one model, ranked by CV F1
+  - `GET /api/classification/eda`: the skewness/outlier table and the log1p check
   - `GET /api/classification/fields`: the booking form definition
   - `POST /api/classification/predict`: prediction for one booking using the saved pipeline
   - `GET /api/classification/figure/{name}`: the saved figures
+
+The GUI only reads files that the CLI already saved (`outputs/classification/` and the `.joblib` model). It never retrains, so the numbers on the page are always the same as in this report.
+
+## B.12 GUI walkthrough
+
+The Classification page has these sections, from top to bottom:
+
+1. **Selected model**: the chosen model (XGBoost tuned_3), its hyperparameters and its test metrics.
+2. **Predict a booking**: a form with the 20 booking fields (dropdowns for categories). Pressing *Predict cancellation* returns the label and the probability. With the default inputs it shows *Will cancel, 53.6%*.
+3. **Baseline vs tuned**: all 12 runs (3 models × 4 configs) with CV metrics, fit time and hyperparameters.
+4. **Hyperparameter search (tuned_3)**: a dropdown to pick a model, then its top 10 RandomizedSearchCV trials ranked by CV F1 (20 trials for Logistic Regression, 15 for Random Forest, 25 for XGBoost). This shows that the chosen tuned_3 settings are the best trial, and how close the next trials are (for XGBoost the top two differ by only 0.0002 F1).
+5. **Final test set**: the one-time test results for each model's best config.
+6. **Original vs PCA vs LDA**: the dimensionality reduction comparison.
+7. **Model figures**: comparison chart, confusion matrix, ROC/PR curves, PCA variance, PCA/LDA chart.
+8. **Exploratory analysis**: the skewness/outlier table, the log1p check and the five EDA figures from Section B.2.4.
+
+
 
 
 ### Reproduce
@@ -135,4 +155,9 @@ python -m src.classification train --model random_forest
 python -m src.classification train --model xgboost
 python -m src.classification final
 python -m src.classification predict
+```
+GUI (two terminals, from the repo root):
+```
+cd frontend; ..\.venv\Scripts\python.exe -m uvicorn main:app --port 8001 --reload
+cd frontend; npm install; npm run dev
 ```

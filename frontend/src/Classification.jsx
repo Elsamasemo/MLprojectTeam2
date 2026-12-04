@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrainCircuit, Play } from "lucide-react";
 
 const API = "/api/classification";
-const pct = (v) => (v === undefined || v === null ? "–" : Number(v).toFixed(4));
+const num = (v) => (v === undefined || v === null ? "–" : Number(v).toFixed(4));
 
 function Table({ rows, columns }) {
   if (!rows?.length) return <p className="field-note">No results yet – run the CLI first.</p>;
@@ -20,10 +20,10 @@ function Table({ rows, columns }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} style={{ background: r.selected ? "#eef3ff" : undefined }}>
+            <tr key={i} style={{ background: r.selected || r.rank === 1 ? "#eef3ff" : undefined }}>
               {columns.map(([key]) => (
                 <td key={key} style={{ padding: "6px 8px", borderBottom: "1px solid #f0f0f0" }}>
-                  {typeof r[key] === "number" ? pct(r[key]) : String(r[key] ?? "")}
+                  {typeof r[key] === "number" && !Number.isInteger(r[key]) ? num(r[key]) : String(r[key] ?? "")}
                 </td>
               ))}
             </tr>
@@ -34,15 +34,32 @@ function Table({ rows, columns }) {
   );
 }
 
+function Figures({ names }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 12 }}>
+      {names.map((f) => (
+        <img key={f} src={`${API}/figure/${f}`} alt={f} style={{ width: "100%" }}
+             onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      ))}
+    </div>
+  );
+}
+
 export default function Classification() {
   const [summary, setSummary] = useState(null);
   const [fields, setFields] = useState([]);
   const [booking, setBooking] = useState({});
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [models, setModels] = useState([]);
+  const [trialModel, setTrialModel] = useState("xgboost");
+  const [trials, setTrials] = useState(null);
+  const [eda, setEda] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/summary`).then((r) => r.json()).then(setSummary).catch((e) => setError(String(e)));
+    fetch(`${API}/models`).then((r) => r.json()).then(setModels).catch((e) => setError(String(e)));
+    fetch(`${API}/eda`).then((r) => r.json()).then(setEda).catch((e) => setError(String(e)));
     fetch(`${API}/fields`)
       .then((r) => r.json())
       .then((f) => {
@@ -51,6 +68,10 @@ export default function Classification() {
       })
       .catch((e) => setError(String(e)));
   }, []);
+
+  useEffect(() => {
+    fetch(`${API}/trials/${trialModel}`).then((r) => r.json()).then(setTrials).catch((e) => setError(String(e)));
+  }, [trialModel]);
 
   const update = (field, value) =>
     setBooking((b) => ({ ...b, [field.name]: field.type === "int" ? Number(value) : value }));
@@ -69,6 +90,12 @@ export default function Classification() {
   }
 
   const sel = summary?.selected;
+  const trialRows = (trials?.trials || []).map((t) => ({
+    rank: t.rank,
+    cv_f1: t.cv_f1,
+    std: t.std,
+    params: Object.entries(t.params).map(([k, v]) => `${k}=${v}`).join(", "),
+  }));
 
   return (
     <>
@@ -95,8 +122,8 @@ export default function Classification() {
           </div>
           {sel ? (
             <>
-              <p><b>{sel.model_name}</b> ({sel.config}) · CV F1 {pct(sel.cv_f1)}</p>
-             <p className="field-note" style={{ wordBreak: "break-all" }}>Params: {JSON.stringify(sel.params)}</p>
+              <p><b>{sel.model_name}</b> ({sel.config}) · CV F1 {num(sel.cv_f1)}</p>
+              <p className="field-note" style={{ wordBreak: "break-all" }}>Params: {JSON.stringify(sel.params)}</p>
               <Table
                 rows={[sel.test]}
                 columns={[["test_accuracy", "Acc"], ["test_precision", "Prec"], ["test_recall", "Rec"],
@@ -153,6 +180,22 @@ export default function Classification() {
       </section>
 
       <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h3>Hyperparameter search (tuned_3)</h3>
+            <p>
+              RandomizedSearchCV trials ranked by mean 5-fold CV F1
+              {trials ? ` – showing top ${trialRows.length} of ${trials.n_trials} trials` : ""}.
+            </p>
+          </div>
+          <select className="select-control" value={trialModel} onChange={(e) => setTrialModel(e.target.value)}>
+            {models.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
+          </select>
+        </div>
+        <Table rows={trialRows} columns={[["rank", "Rank"], ["cv_f1", "CV F1"], ["std", "Std"], ["params", "Hyperparameters"]]} />
+      </section>
+
+      <section className="panel">
         <h3>Final test set (each model's best config)</h3>
         <Table
           rows={summary?.test}
@@ -171,13 +214,23 @@ export default function Classification() {
       </section>
 
       <section className="panel">
-        <h3>Figures</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 12 }}>
-          {["model_comparison_f1.png", "test_confusion_matrix.png", "test_roc_pr_curves.png",
-            "pca_explained_variance.png", "pca_lda_comparison.png"].map((f) => (
-            <img key={f} src={`${API}/figure/${f}`} alt={f} style={{ width: "100%" }}
-                 onError={(e) => { e.currentTarget.style.display = "none"; }} />
-          ))}
+        <h3>Model figures</h3>
+        <Figures names={["model_comparison_f1.png", "test_confusion_matrix.png", "test_roc_pr_curves.png",
+                         "pca_explained_variance.png", "pca_lda_comparison.png"]} />
+      </section>
+
+      <section className="panel">
+        <h3>Exploratory analysis (training set only)</h3>
+        <Table
+          rows={eda?.skew_outliers}
+          columns={[["feature", "Feature"], ["mean", "Mean"], ["median", "Median"], ["max", "Max"],
+                    ["skewness", "Skewness"], ["outliers_iqr", "Outliers (IQR)"], ["outliers_pct", "Outliers %"]]}
+        />
+        <p className="field-note" style={{ marginTop: 8 }}>Logistic Regression with vs without log1p on skewed features:</p>
+        <Table rows={eda?.log_check} columns={[["features", "Features"], ["cv_f1", "CV F1"], ["cv_roc_auc", "ROC-AUC"]]} />
+        <div style={{ marginTop: 12 }}>
+          <Figures names={["eda_class_balance.png", "eda_cancel_rate_by_category.png", "eda_cancel_rate_by_number.png",
+                           "eda_numeric_distributions.png", "eda_boxplots.png"]} />
         </div>
       </section>
     </>
