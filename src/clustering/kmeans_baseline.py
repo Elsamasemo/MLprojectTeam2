@@ -1,50 +1,174 @@
+
 from pathlib import Path
+
+import numpy as np
 import pandas as pd
+
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
-from sklearn.compose import ColumnTransformer
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 
-pd.set_option("display.width", 200)
-pd.set_option("display.max_columns", 20)
 
-K_FINAL = 5  # change after looking at the scores
+# --------------------------------------------------
+# 1. Configuration
+# --------------------------------------------------
 
-# 1. Load the shared cleaned data
+RANDOM_STATE = 42
+K_VALUES = range(2, 9)
+EVAL_SIZE = 10_000
+
 ROOT = Path(__file__).resolve().parents[2]
-df = pd.read_csv(ROOT / "data" / "best_train_weighted.csv")
-print(df.shape)
-print("weights sum:", df["SampleWeight"].sum(), "max weight:", df["SampleWeight"].max())
-print(df["ADR"].describe())
+DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
 
-before = len(df)
-df = df[df["ADR"] < 1000]
-print("removed ADR outliers:", before - len(df))
 
-# 2. Choose columns, encode, scale
-num_cols = ["LeadTime", "StaysInWeekendNights", "StaysInWeekNights",
-            "Adults", "Children", "ADR", "TotalOfSpecialRequests"]
-cat_cols = ["MarketSegment", "DepositType", "CustomerType"]
-X = df[num_cols + cat_cols]
+# --------------------------------------------------
+# 2. Load data and separate features from weights
+# --------------------------------------------------
 
-prep = ColumnTransformer([
-    ("num", StandardScaler(), num_cols),
-    ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat_cols),
+df = pd.read_csv(DATA_PATH)
+
+print("Dataset shape:", df.shape)
+
+weights = df["SampleWeight"].to_numpy(dtype=float)
+
+print("Physical rows:", len(df))
+print("Represented bookings:", int(weights.sum()))
+
+
+# --------------------------------------------------
+# 3. Select the approved 11 features
+# --------------------------------------------------
+
+num_cols = [
+    "LeadTime",
+    "TotalNights",
+    "Adults",
+    "Children",
+    "ADR",
+    "TotalOfSpecialRequests",
+]
+
+cat_cols = [
+    "MarketSegment",
+    "DepositType",
+    "CustomerType",
+    "Meal",
+    "ReservedRoomType",
+]
+
+X_num = df[num_cols]
+X_cat = df[cat_cols]
+
+
+# --------------------------------------------------
+# 4. Weighted numerical scaling
+# --------------------------------------------------
+
+scaler = StandardScaler()
+
+scaler.fit(X_num, sample_weight=weights)
+
+X_num_scaled = scaler.transform(X_num)
+
+
+# --------------------------------------------------
+# 5. Categorical encoding
+# --------------------------------------------------
+
+encoder = OneHotEncoder(
+    handle_unknown="ignore",
+    sparse_output=False
+)
+
+X_cat_encoded = encoder.fit_transform(X_cat)
+
+
+# Combine numerical and categorical features
+X_ready = np.hstack([
+    X_num_scaled,
+    X_cat_encoded
 ])
-X_ready = prep.fit_transform(X)
-print(X_ready.shape)
 
-# 3. Try k = 2 to 8
-for k in range(2, 9):
-    km = KMeans(n_clusters=k, random_state=42, n_init=10)
-    labels = km.fit_predict(X_ready)
-    sil = silhouette_score(X_ready, labels, sample_size=10000, random_state=42)
-    db = davies_bouldin_score(X_ready, labels)
-    print(k, round(sil, 3), round(db, 3))
+print("Encoded feature matrix:", X_ready.shape)
 
-# 4. Describe the groups
-km = KMeans(n_clusters=K_FINAL, random_state=42, n_init=10)
-df["cluster"] = km.fit_predict(X_ready)
-print(df["cluster"].value_counts().sort_index())
-print(df.groupby("cluster")[num_cols].mean().round(1))
-print(df.groupby("cluster")[cat_cols].agg(lambda s: s.mode()[0]))
+
+# --------------------------------------------------
+# 6. Prepare frequency-representative evaluation sample
+# --------------------------------------------------
+
+rng = np.random.default_rng(RANDOM_STATE)
+
+probabilities = weights / weights.sum()
+
+eval_indices = rng.choice(
+    len(df),
+    size=EVAL_SIZE,
+    replace=True,
+    p=probabilities
+)
+
+X_eval = X_ready[eval_indices]
+
+
+# --------------------------------------------------
+# 7. Compare different values of K
+# --------------------------------------------------
+
+results = []
+
+for k in K_VALUES:
+
+    print(f"\n========== K = {k} ==========")
+
+    km = KMeans(
+        n_clusters=k,
+        random_state=RANDOM_STATE,
+        n_init=10
+    )
+
+    km.fit(X_ready, sample_weight=weights)
+
+    labels = km.labels_
+
+    eval_labels = labels[eval_indices]
+
+    silhouette = silhouette_score(
+        X_eval,
+        eval_labels,
+        metric="euclidean"
+    )
+
+    db_score = davies_bouldin_score(
+        X_eval,
+        eval_labels
+    )
+
+    weighted_sizes = (
+        pd.DataFrame({
+            "cluster": labels,
+            "weight": weights
+        })
+        .groupby("cluster")["weight"]
+        .sum()
+    )
+
+    print("Silhouette:", round(silhouette, 4))
+    print("Davies-Bouldin:", round(db_score, 4))
+    print("Weighted cluster sizes:")
+    print(weighted_sizes.sort_index().astype(int))
+
+    results.append({
+        "K": k,
+        "Silhouette": silhouette,
+        "DaviesBouldin": db_score
+    })
+
+
+# --------------------------------------------------
+# 8. Final comparison table
+# --------------------------------------------------
+
+results_df = pd.DataFrame(results)
+
+print("\n========== FINAL COMPARISON ==========")
+print(results_df.round(4).to_string(index=False))
