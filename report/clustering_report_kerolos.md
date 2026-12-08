@@ -193,6 +193,17 @@ K=7 was fitted on the full dataset with the same weighted setup for seeds 42, 0,
 
 **Interpretation:** The K=7 solution is highly consistent across tested initializations. Cluster IDs are arbitrary; ARI accounts for label permutations. Seed 21 gives a slightly different but still highly similar partition.
 
+### 5.6 Initial reference vs selected K
+
+The initial K=2 run is used here as the K-Means reference configuration from the original K search. It is not presented as a universal scikit-learn default. The selected K=7 configuration improves both internal metrics on the same 10,000-observation frequency-proportional evaluation sample.
+
+| Configuration | K | Silhouette | Davies–Bouldin |
+|---|---:|---:|---:|
+| Initial reference | 2 | 0.1627 | 2.1943 |
+| Selected | **7** | **0.1769** | **1.5829** |
+
+K=7 is retained because it improves both reported metrics relative to the initial K=2 reference and was the strongest tested K in the extended comparison. The comparison remains sample-based; it is not an exact frequency-weighted full-population evaluation.
+
 ## 6. Agglomerative Hierarchical Clustering
 
 A 5,000-observation frequency-proportional sample (with replacement, seed 42) and the same 31-dimensional representation were used. Linkage methods `ward`, `complete`, and `average` were tested with K=5..9.
@@ -219,6 +230,17 @@ A 5,000-observation frequency-proportional sample (with replacement, seed 42) an
 - Retain Ward K=7 as the practical hierarchical comparison because it produces seven usable clusters without the extreme collapse seen with complete and average linkage.
 - Complete and average linkage can show attractive metric values, but their distributions are pathological. For example, average linkage puts 4,838 of 5,000 observations in one cluster and leaves a cluster with one observation at K=7.
 - Evaluate cluster balance and usefulness alongside internal metrics; do not select a configuration based on a metric alone.
+
+### Baseline vs selected configuration
+
+The baseline uses the scikit-learn defaults: `n_clusters=2`, `linkage="ward"`. The selected practical configuration is Ward with K=7.
+
+| Configuration | Linkage | K | Silhouette | Davies–Bouldin | Smallest cluster | Largest cluster |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline (library defaults) | Ward | 2 | 0.3774 | 1.2179 | 292 | 4,708 |
+| Selected practical configuration | Ward | **7** | 0.1502 | 1.6773 | 197 | 1,945 |
+
+The baseline's stronger numerical scores accompany a highly imbalanced two-cluster split. Ward K=7 is retained as a more useful multi-segment hierarchical comparison, not because it wins on either metric. This explicitly records the trade-off between internal scores and cluster structure.
 
 ### Matched K-Means vs Ward comparison
 
@@ -263,7 +285,7 @@ Initial grid:
 - `min_samples`: 5, 10, 15
 
 Refined grid:
-- `eps`: 1.30 through 1.70
+- `eps`: 1.30 through 1.70 in increments of 0.05 (nine values).
 - `min_samples`: 10, 15, 20
 
 Observed trade-off:
@@ -280,6 +302,17 @@ Representative outcomes:
 Refined-grid observations:
 - eps 1.30–1.40: 26–44 clusters, 18.12–29.84% noise, largest cluster about 11.1%.
 - eps 1.45–1.70: 5–8 clusters, 5.16–15.60% noise, largest cluster 62.54–66.74%.
+
+### Baseline vs selected configuration
+
+The baseline is the scikit-learn default configuration (`eps=0.5`, `min_samples=5`). The selected practical configuration is `eps=1.5`, `min_samples=15`.
+
+| Configuration | eps | min_samples | Non-noise clusters | Noise observations | Noise percentage | Silhouette* | Davies–Bouldin* |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline (library defaults) | 0.5 | 5 | 154 | 2,498 | 49.96% | 0.3506 | 0.9534 |
+| Selected practical configuration | 1.5 | 15 | 6 | 572 | 11.44% | 0.1620 | 1.3532 |
+
+*Both internal metrics are calculated on non-noise observations only. The baseline's numerically stronger scores must be interpreted alongside its 154 clusters and nearly 50% noise. The selected configuration reduces fragmentation and noise but creates one dominant cluster. It is therefore a practical representative of the explored trade-off, not a metric-optimal or well-balanced density solution.
 
 ### Reproduced DBSCAN configuration
 
@@ -345,7 +378,36 @@ Reasons:
 7. **Interpretive labels:** Descriptive cluster names summarize observed profiles; they are not causal explanations or externally validated customer segments.
 8. **No supervised target optimization:** `IsCanceled` is excluded from the feature set and is not used to tune the unsupervised models.
 
-## 11. Final evidence checklist before submission
+## 11. Clustering leakage audit
+
+This audit covers the clustering task only. The team's regression and classification leakage audits must be documented separately in the overall project report.
+
+### Analysis target and outcome separation
+
+- Clustering is treated as an unsupervised analysis of booking attributes. `IsCanceled` is excluded and is not used as a clustering feature, cluster-selection criterion, or tuning target. This prevents the discovered groups from being constructed using the cancellation outcome.
+- `AssignedRoomType` is excluded because it can reflect a later operational room-assignment decision rather than the originally requested booking attribute.
+- No supervised target labels are used to choose K-Means, Agglomerative, or DBSCAN configurations.
+
+### Timing and meaning of retained features
+
+- `LeadTime`, `TotalNights`, `Adults`, and `Children` describe booking timing or party/stay characteristics and are meaningful dimensions for booking segmentation.
+- `MarketSegment`, `DepositType`, `CustomerType`, `Meal`, and `ReservedRoomType` describe booking or requested-product characteristics. They are one-hot encoded rather than treated as ordinal numbers.
+- `ADR` and `TotalOfSpecialRequests` require attention to the intended analysis point. They are retained as recorded booking attributes in this exploratory dataset, but a strictly prospective segmentation performed at the instant of booking should verify that the values are available at that instant and are not updated later. If they are only finalized after booking creation, they should be removed or replaced with booking-time snapshots.
+- `Agent` and `Country` are excluded from the baseline because their high cardinality could make the grouping dominated by agent/country categories. This is a representation and interpretability decision, not a claim that these columns are target leakage.
+- `ArrivalDateYear` and `ArrivalDateWeekNumber` were omitted initially because of time-coverage and redundancy concerns. `StaysInWeekendNights` and `StaysInWeekNights` are represented by `TotalNights` to avoid including overlapping stay-duration measures.
+- `RequiredCarParkingSpaces` was omitted because it is highly sparse.
+- `SampleWeight` is used only as a frequency weight for weighted scaling and K-Means fitting. It is not included in the feature matrix, because doing so would make cluster membership directly depend on the compression frequency.
+
+### Separation of preprocessing, tuning, and evaluation
+
+- The feature list and encoding/scaling approach define the clustering representation before model fitting. Numerical scaling and categorical one-hot encoding are applied consistently to the clustering inputs.
+- K-Means uses `SampleWeight` for weighted scaling and full-data fitting. Agglomerative and DBSCAN use the documented 5,000-observation frequency-proportional sample because of computational and algorithmic constraints.
+- Hyperparameters are selected using unsupervised internal criteria and cluster-structure diagnostics. `IsCanceled` and other supervised outcomes are not used for tuning.
+- Reported Silhouette and Davies–Bouldin values are sample-based; DBSCAN scores additionally exclude noise observations. These limitations are stated alongside the results rather than presenting the scores as exact full-population weighted estimates.
+
+**Scope limitation:** This is the clustering contribution to the team's leakage audit. It does not replace the required regression and classification leakage analyses or the integrated team-level audit.
+
+## 12. Final evidence checklist before submission
 
 - [ ] Confirm the official milestone instructions and ensure every required deliverable is addressed.
 - [x] Include the final K-Means K-selection table and explain why K=7 was retained.
