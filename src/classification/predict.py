@@ -1,6 +1,4 @@
 
-from functools import lru_cache
-
 import joblib
 import pandas as pd
 
@@ -21,7 +19,6 @@ INPUT_FIELDS = {
 INT_FIELDS = {k for k, v in INPUT_FIELDS.items() if isinstance(v, int)}
 
 
-@lru_cache(maxsize=1)
 def load_bundle():
     if not MODEL_FILE.exists():
         raise FileNotFoundError(f"{MODEL_FILE} not found - run: python -m src.classification final")
@@ -36,6 +33,9 @@ def predict_bookings(bookings):
     rows = []
     for b in bookings:
         row = {**INPUT_FIELDS, **b}
+        # clean() expects all 31 source columns. Columns the user does not type
+        # (Country, ADR, ReservationStatus, ...) get placeholder values here;
+        # clean() drops them, so they never reach the model.
         for c in EXPECTED_COLUMNS:
             row.setdefault(c, 0 if c != "ReservationStatusDate" else "2017-01-01")
         row.pop(TARGET, None)

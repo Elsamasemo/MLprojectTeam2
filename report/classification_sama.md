@@ -58,7 +58,7 @@ Tree models use the same preprocessing pipeline **without** scaling, because thr
 - scale_pos_weight {1.0, 1.5, 1.9}
 - optimisation metric: mean 5-fold CV F1
 
-`scale_pos_weight = 1.9` ≈ (non-cancelled / cancelled) in the training set; it plays the same role as `class_weight="balanced"`.
+`scale_pos_weight` gives cancelled bookings more weight; it plays the same role as `class_weight="balanced"` in Random Forest. The exact ratio (non-cancelled / cancelled) in the training set is 29,792 / 12,828 ≈ 2.32. We searched {1.0, 1.5, 1.9}, and the search chose 1.9, a slightly milder weight than the exact ratio.
 
 **Interpretation.**
 - *The defaults already rank well* (ROC-AUC 0.778, better than any Logistic Regression run) but have low recall (37%).

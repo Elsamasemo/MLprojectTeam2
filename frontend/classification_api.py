@@ -38,6 +38,11 @@ def read_csv(name):
 
 
 def clean_params(text):
+    # The search-trials CSV stores params as text, e.g.
+    #   "{'model__C': np.float64(1.146), 'model__penalty': 'l2'}"
+    # 1) the regex turns "np.float64(1.146)" into "1.146"
+    # 2) ast.literal_eval safely turns the text back into a Python dict
+    # 3) remove the "model__" prefix (pipeline step name) and round floats for display
     text = re.sub(r"np\.float64\(([^)]*)\)", r"\1", text)
     params = ast.literal_eval(text)
     out = {}
@@ -108,6 +113,8 @@ def predict(booking: dict):
 @router.get("/figure/{name}")
 def figure(name: str):
     p = (OUT_DIR / "figures" / name).resolve()
+    # Security check: only serve files that are directly inside the figures folder,
+    # so a request like "../../secret.txt" cannot read other files.
     if p.parent != (OUT_DIR / "figures").resolve() or not p.exists():
         raise HTTPException(404, "figure not found")
     return FileResponse(p)
