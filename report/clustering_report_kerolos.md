@@ -423,3 +423,69 @@ This audit covers the clustering task only. The team's regression and classifica
 ---
 
 **Evidence status:** Numerical results above are recorded from experiment outputs supplied during the project work. Preserve the distinctions between full-data weighted fitting, frequency-proportional sample fitting, and sample-based metric evaluation in the final report.
+
+## 13. Feature Expansion Experiments
+
+### 13.1 Objective
+
+After establishing the 11-feature baseline representation, two additional experiments were conducted to evaluate whether four candidate booking characteristics could improve the discovered clusters:
+
+- `BookingChanges`
+- `IsRepeatedGuest`
+- `HasCompany`
+- `DistributionChannel`
+
+Both experiments used the same cleaned dataset, frequency weights, K-Means configuration, K values (2-8), and fixed 10,000-observation frequency-proportional evaluation sample (seed 42). The baseline results were reproduced for direct comparison.
+
+### 13.2 Experiment V1: Expanded representation with standardized indicators
+
+The first experiment added the four candidate features to the original 11-feature representation:
+
+- `BookingChanges`, `IsRepeatedGuest`, and `HasCompany` were treated as numerical features and standardized.
+- `DistributionChannel` was one-hot encoded.
+
+The results showed an unusually high Silhouette score for K=2 (0.4421). However, the resulting clusters were highly imbalanced: 74,438 and 4,501 represented bookings. Inspection also showed that rare binary indicators could disproportionately influence Euclidean distances when standardized. Some clusters became strongly associated with individual rare categories, such as company bookings or repeated guests.
+
+Therefore, the high K=2 score was not considered sufficient evidence that this representation was preferable.
+
+### 13.3 Experiment V2: Expanded representation with one-hot encoded indicators
+
+A second experiment was conducted to investigate the effect of the binary encoding choice.
+
+The representation retained the original six numerical features and added `BookingChanges` as a standardized numerical feature. The following categorical features were one-hot encoded:
+
+- Original categorical features: `MarketSegment`, `DepositType`, `CustomerType`, `Meal`, and `ReservedRoomType`.
+- Added categorical features: `DistributionChannel`, `IsRepeatedGuest`, and `HasCompany`.
+
+This produced a 40-dimensional expanded representation, compared with 31 dimensions in the baseline.
+
+The results did not demonstrate a consistent improvement over the baseline.
+
+### 13.4 Metric comparison
+
+All values below are calculated using the same evaluation sampling procedure.
+
+| K | Baseline Silhouette | V1 Silhouette | V2 Silhouette | Baseline DB | V1 DB | V2 DB |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 | 0.1627 | 0.4421 | 0.1461 | 2.1943 | 1.3918 | 2.3751 |
+| 3 | 0.1627 | 0.1493 | 0.1446 | 1.8430 | 2.0095 | 2.0085 |
+| 4 | 0.1617 | 0.1501 | 0.1411 | 1.7450 | 1.8084 | 1.9122 |
+| 5 | 0.1649 | 0.1558 | 0.1460 | 1.7691 | 1.6991 | 1.7869 |
+| 6 | 0.1693 | 0.1704 | 0.1507 | 1.7083 | 1.4973 | 1.7517 |
+| 7 | 0.1769 | 0.1623 | 0.1530 | 1.5829 | 1.5188 | 1.7274 |
+| 8 | 0.1619 | 0.1649 | 0.1543 | 1.6810 | 1.5351 | 1.6231 |
+
+A lower Davies-Bouldin score is preferable, while a higher Silhouette score is preferable.
+
+### 13.5 Interpretation and representation decision
+
+The experiments led to the following observations:
+
+1. V1 produced a misleadingly attractive K=2 Silhouette score alongside a highly imbalanced cluster split. Standardizing rare binary indicators can amplify their influence on Euclidean distance.
+2. V2 avoided standardizing the two binary indicators, instead treating them as categorical variables. Nevertheless, its Silhouette scores were lower than the baseline for every tested K.
+3. V2 also had higher Davies-Bouldin scores than the baseline for K=2 through K=7. Although V2 had a lower Davies-Bouldin score at K=8, its Silhouette score remained lower than the baseline.
+4. One-hot encoding does not eliminate the influence of added categorical dimensions on Euclidean distance. The expanded representation therefore cannot be assumed to be automatically better balanced.
+
+**Final decision:** Retain the original 11-feature representation as the selected K-Means representation and K=7 as the selected number of clusters. Among K=2-8, the baseline K=7 achieved the highest Silhouette score (0.1769) and lowest Davies-Bouldin score (1.5829).
+
+The two expanded representations are retained as documented experimental alternatives, but neither replaces the selected baseline.
