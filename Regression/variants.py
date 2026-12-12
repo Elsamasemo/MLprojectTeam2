@@ -21,6 +21,14 @@ COMBOS = {
     "combo_agent30_country20_segcust_season": ["agent_top30", "country_top20", "inter_segment_customer", "season_added"],
     "combo_agent30_country20_segcust_noassigned": ["agent_top30", "country_top20", "inter_segment_customer", "assigned_none"],
     "combo_best_all": ["agent_top30", "country_top20", "inter_segment_customer", "season_added", "assigned_none"],
+     # best variants from the neural network run
+    "combo_top3": ["zero_two_stage", "country_top10", "nights_total_only"],
+    "combo_top5": ["zero_two_stage", "country_top10", "nights_total_only",
+                   "guests_total_only", "inter_room_segment"],
+    "combo_top10": ["zero_two_stage", "country_top10", "nights_total_only",
+                    "guests_total_only", "inter_room_segment", "dayofmonth_keep",
+                    "requests_flag", "date_index_month", "drop_HasWaitingList",
+                    "assigned_none"],
 }
 
 @dataclass #instead of constructor

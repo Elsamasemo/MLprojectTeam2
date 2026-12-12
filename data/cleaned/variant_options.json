@@ -1,0 +1,400 @@
+{
+    "base": {
+        "options": {},
+        "test_group": "reference",
+        "note": ""
+    },
+    "zero_rules": {
+        "options": {
+            "zero_rule": true
+        },
+        "test_group": "T1_zero_handling",
+        "note": "predict 0 where zero_rule_mask() is True, model elsewhere"
+    },
+    "zero_two_stage": {
+        "options": {
+            "two_stage": true
+        },
+        "test_group": "T1_zero_handling",
+        "note": "classify zero vs non-zero, then regress on non-zero"
+    },
+    "dayofmonth_keep": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "guests_with_babies": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "bookingchanges_raw": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "bookingchanges_cap3": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "bookingchanges_flag": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "dow_added": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "drop_IsRepeatedGuest": {
+        "options": {},
+        "test_group": "T2_keep_drop",
+        "note": ""
+    },
+    "date_index_only": {
+        "options": {},
+        "test_group": "T3_date",
+        "note": ""
+    },
+    "date_year_month": {
+        "options": {},
+        "test_group": "T3_date",
+        "note": ""
+    },
+    "date_year_week": {
+        "options": {},
+        "test_group": "T3_date",
+        "note": ""
+    },
+    "date_index_month": {
+        "options": {},
+        "test_group": "T3_date",
+        "note": ""
+    },
+    "season_added": {
+        "options": {},
+        "test_group": "T3_date",
+        "note": ""
+    },
+    "agent_top10": {
+        "options": {},
+        "test_group": "T4_agent",
+        "note": ""
+    },
+    "agent_top20": {
+        "options": {},
+        "test_group": "T4_agent",
+        "note": ""
+    },
+    "agent_top30": {
+        "options": {},
+        "test_group": "T4_agent",
+        "note": ""
+    },
+    "agent_top40": {
+        "options": {},
+        "test_group": "T4_agent",
+        "note": ""
+    },
+    "agent_top50": {
+        "options": {},
+        "test_group": "T4_agent",
+        "note": ""
+    },
+    "agent_target_encoding": {
+        "options": {
+            "target_encode": [
+                "Agent"
+            ]
+        },
+        "test_group": "T4_agent",
+        "note": "in-fold smoothed target encoding"
+    },
+    "agent_native_categorical": {
+        "options": {
+            "native_categorical": true
+        },
+        "test_group": "T4_agent",
+        "note": "native categorical support"
+    },
+    "country_top10": {
+        "options": {},
+        "test_group": "T5_country",
+        "note": ""
+    },
+    "country_top20": {
+        "options": {},
+        "test_group": "T5_country",
+        "note": ""
+    },
+    "country_min100": {
+        "options": {},
+        "test_group": "T5_country",
+        "note": ""
+    },
+    "country_min1000": {
+        "options": {},
+        "test_group": "T5_country",
+        "note": ""
+    },
+    "country_frequency": {
+        "options": {},
+        "test_group": "T5_country",
+        "note": ""
+    },
+    "company_top5": {
+        "options": {},
+        "test_group": "T6_company",
+        "note": ""
+    },
+    "company_top10": {
+        "options": {},
+        "test_group": "T6_company",
+        "note": ""
+    },
+    "assigned_both": {
+        "options": {},
+        "test_group": "T7_room",
+        "note": ""
+    },
+    "assigned_none": {
+        "options": {},
+        "test_group": "T7_room",
+        "note": ""
+    },
+    "assigned_mismatch_only": {
+        "options": {},
+        "test_group": "T7_room",
+        "note": ""
+    },
+    "reserved_dropped": {
+        "options": {},
+        "test_group": "T7_room",
+        "note": ""
+    },
+    "nights_total_only": {
+        "options": {},
+        "test_group": "T8_nights",
+        "note": ""
+    },
+    "nights_parts_only": {
+        "options": {},
+        "test_group": "T8_nights",
+        "note": ""
+    },
+    "nights_capped": {
+        "options": {},
+        "test_group": "T8_nights",
+        "note": ""
+    },
+    "guests_total_only": {
+        "options": {},
+        "test_group": "T9_guests",
+        "note": ""
+    },
+    "guests_no_total": {
+        "options": {},
+        "test_group": "T9_guests",
+        "note": ""
+    },
+    "guests_has_children": {
+        "options": {},
+        "test_group": "T9_guests",
+        "note": ""
+    },
+    "waitlist_raw": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "waitlist_both": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "prevnotcanceled_raw": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "prevnotcanceled_both": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "parking_raw": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "parking_both": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "prevcancel_uncapped": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "prevcancel_flag": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "requests_uncapped": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "requests_flag": {
+        "options": {},
+        "test_group": "T10_counts",
+        "note": ""
+    },
+    "drop_HasWaitingList": {
+        "options": {},
+        "test_group": "T11_weak_features",
+        "note": ""
+    },
+    "drop_HasParking": {
+        "options": {},
+        "test_group": "T11_weak_features",
+        "note": ""
+    },
+    "drop_HasPrevBookingsNotCanceled": {
+        "options": {},
+        "test_group": "T11_weak_features",
+        "note": ""
+    },
+    "drop_weak_all": {
+        "options": {},
+        "test_group": "T11_weak_features",
+        "note": ""
+    },
+    "lead_sqrt": {
+        "options": {},
+        "test_group": "T12_transforms",
+        "note": "mainly for non-tree models"
+    },
+    "lead_log1p": {
+        "options": {},
+        "test_group": "T12_transforms",
+        "note": "mainly for non-tree models"
+    },
+    "lead_log1p_added": {
+        "options": {},
+        "test_group": "T12_transforms",
+        "note": ""
+    },
+    "target_log": {
+        "options": {
+            "log_target": true
+        },
+        "test_group": "T12_transforms",
+        "note": "fit on log1p(ADR), expm1 before scoring"
+    },
+    "inter_segment_month": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_segment_leadbin": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_room_month": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_room_segment": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_room_guests": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_room_nights": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_segment_customer": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "inter_deposit_customer": {
+        "options": {},
+        "test_group": "T13_interactions",
+        "note": ""
+    },
+    "sanity_add_IsCanceled": {
+        "options": {},
+        "test_group": "T15_sanity",
+        "note": ""
+    },
+    "sanity_add_ReservationStatus": {
+        "options": {},
+        "test_group": "T15_sanity",
+        "note": ""
+    },
+    "combo_agent30_country20": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + country_top20"
+    },
+    "combo_agent30_segcust": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + inter_segment_customer"
+    },
+    "combo_agent30_country20_segcust": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + country_top20 + inter_segment_customer"
+    },
+    "combo_agent30_country20_segcust_season": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + country_top20 + inter_segment_customer + season_added"
+    },
+    "combo_agent30_country20_segcust_noassigned": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + country_top20 + inter_segment_customer + assigned_none"
+    },
+    "combo_best_all": {
+        "options": {},
+        "test_group": "C_combinations",
+        "note": "agent_top30 + country_top20 + inter_segment_customer + season_added + assigned_none"
+    },
+    "combo_top3": {
+        "options": {
+            "two_stage": true
+        },
+        "test_group": "C_combinations",
+        "note": "zero_two_stage + country_top10 + nights_total_only"
+    },
+    "combo_top5": {
+        "options": {
+            "two_stage": true
+        },
+        "test_group": "C_combinations",
+        "note": "zero_two_stage + country_top10 + nights_total_only + guests_total_only + inter_room_segment"
+    },
+    "combo_top10": {
+        "options": {
+            "two_stage": true
+        },
+        "test_group": "C_combinations",
+        "note": "zero_two_stage + country_top10 + nights_total_only + guests_total_only + inter_room_segment + dayofmonth_keep + requests_flag + date_index_month + drop_HasWaitingList + assigned_none"
+    }
+}

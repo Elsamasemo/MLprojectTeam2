@@ -1,0 +1,100 @@
+
+import numpy as np
+import json
+from pathlib import Path
+import sys
+
+import NeuralNetwork as NN
+import cleaning
+
+sys.path.append(
+    r"C:\Users\user\ML\MLprojectTeam2\Frontend\server"
+)
+
+from nn_bundle import NNPredictor
+
+
+# --------------------------------------------------
+# Load the same data and variant options
+# --------------------------------------------------
+
+name = "base"
+
+train, test = NN.load_variant(cleaning.OUT_DIR, name)
+
+with open(Path(cleaning.OUT_DIR) / "variant_options.json", "r") as f:
+    meta = json.load(f)
+
+opts = meta[name]["options"]
+
+
+# --------------------------------------------------
+# Run original model and capture its state
+# --------------------------------------------------
+
+state = {}
+
+result = NN.run_variant(
+    name,
+    opts,
+    train,
+    test,
+    state=state
+)
+
+print("Original model result:", result)
+print("Saved state keys:", list(state.keys()))
+
+
+# --------------------------------------------------
+# Create predictor and prepare test features
+# --------------------------------------------------
+
+predictor = NNPredictor(state)
+
+X_test = test.reindex(columns=state["features"])
+
+predictions = predictor.predict(X_test)
+original_predictions = state["test_predictions"]
+
+
+# --------------------------------------------------
+# Compare predictions
+# --------------------------------------------------
+
+print("\n--- ORIGINAL VS PREDICTOR ---")
+
+print("Original first 10:", original_predictions[:10])
+print("Predictor first 10:", predictions[:10])
+
+print("\nOriginal min/max:",
+      original_predictions.min(), original_predictions.max())
+
+print("Predictor min/max:",
+      predictions.min(), predictions.max())
+
+print("\nOriginal mean:", original_predictions.mean())
+print("Predictor mean:", predictions.mean())
+
+print("\nAbsolute differences first 10:",
+      np.abs(original_predictions[:10] - predictions[:10]))
+
+print("\nMaximum prediction difference:",
+      np.max(np.abs(original_predictions - predictions)))
+
+print("Predictions match:",
+      np.allclose(original_predictions, predictions,
+                  rtol=1e-5, atol=1e-5))
+
+
+# --------------------------------------------------
+# Basic checks
+# --------------------------------------------------
+
+print("\nNNPredictor predictions:", predictions[:5])
+print("Number of predictions:", len(predictions))
+print("Expected number:", len(X_test))
+print("All predictions finite:", np.isfinite(predictions).all())
+
+
+
