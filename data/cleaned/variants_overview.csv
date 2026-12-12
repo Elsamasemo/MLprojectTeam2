@@ -1,0 +1,77 @@
+Variant,Group,Train rows,Test rows,Columns,Added,Dropped,Options
+base,reference,64557,12439,32,[],[],{}
+zero_rules,T1_zero_handling,64557,12439,32,[],[],{'zero_rule': True}
+zero_two_stage,T1_zero_handling,64557,12439,32,[],[],{'two_stage': True}
+dayofmonth_keep,T2_keep_drop,64557,12439,33,['ArrivalDateDayOfMonth'],[],{}
+guests_with_babies,T2_keep_drop,64557,12439,32,[],[],{}
+bookingchanges_raw,T2_keep_drop,64557,12439,33,['BookingChanges'],[],{}
+bookingchanges_cap3,T2_keep_drop,64557,12439,33,['BookingChanges'],[],{}
+bookingchanges_flag,T2_keep_drop,64557,12439,33,['HasBookingChanges'],[],{}
+dow_added,T2_keep_drop,64557,12439,33,['ArrivalDOW'],[],{}
+drop_IsRepeatedGuest,T2_keep_drop,64557,12439,31,[],['IsRepeatedGuest'],{}
+date_index_only,T3_date,64557,12439,29,[],"['ArrivalDateMonth', 'ArrivalDateWeekNumber', 'ArrivalDateYear']",{}
+date_year_month,T3_date,64557,12439,30,[],"['ArrivalDateWeekNumber', 'DateIndex']",{}
+date_year_week,T3_date,64557,12439,30,[],"['ArrivalDateMonth', 'DateIndex']",{}
+date_index_month,T3_date,64557,12439,30,[],"['ArrivalDateWeekNumber', 'ArrivalDateYear']",{}
+season_added,T3_date,64557,12439,33,['Season'],[],{}
+agent_top10,T4_agent,64557,12439,32,[],[],{}
+agent_top20,T4_agent,64557,12439,32,[],[],{}
+agent_top30,T4_agent,64557,12439,32,[],[],{}
+agent_top40,T4_agent,64557,12439,32,[],[],{}
+agent_top50,T4_agent,64557,12439,32,[],[],{}
+agent_target_encoding,T4_agent,64557,12439,32,[],[],{'target_encode': ['Agent']}
+agent_native_categorical,T4_agent,64557,12439,32,[],[],{'native_categorical': True}
+country_top10,T5_country,64557,12439,32,[],[],{}
+country_top20,T5_country,64557,12439,32,[],[],{}
+country_min100,T5_country,64557,12439,32,[],[],{}
+country_min1000,T5_country,64557,12439,32,[],[],{}
+country_frequency,T5_country,64557,12439,32,['CountryFreq'],['Country'],{}
+company_top5,T6_company,64557,12439,33,['CompanyGroup'],[],{}
+company_top10,T6_company,64557,12439,33,['CompanyGroup'],[],{}
+assigned_both,T7_room,64557,12439,33,['RoomMismatch'],[],{}
+assigned_none,T7_room,64557,12439,31,[],['AssignedRoomType'],{}
+assigned_mismatch_only,T7_room,64557,12439,32,['RoomMismatch'],['AssignedRoomType'],{}
+reserved_dropped,T7_room,64557,12439,31,[],['ReservedRoomType'],{}
+nights_total_only,T8_nights,64557,12439,30,[],"['StaysInWeekNights', 'StaysInWeekendNights']",{}
+nights_parts_only,T8_nights,64557,12439,31,[],['TotalNights'],{}
+nights_capped,T8_nights,64557,12439,32,[],[],{}
+guests_total_only,T9_guests,64557,12439,30,[],"['Adults', 'Children']",{}
+guests_no_total,T9_guests,64557,12439,31,[],['TotalGuests'],{}
+guests_has_children,T9_guests,64557,12439,33,['HasChildren'],[],{}
+waitlist_raw,T10_counts,64557,12439,32,['DaysInWaitingList'],['HasWaitingList'],{}
+waitlist_both,T10_counts,64557,12439,33,['DaysInWaitingList'],[],{}
+prevnotcanceled_raw,T10_counts,64557,12439,32,['PreviousBookingsNotCanceled'],['HasPrevBookingsNotCanceled'],{}
+prevnotcanceled_both,T10_counts,64557,12439,33,['PreviousBookingsNotCanceled'],[],{}
+parking_raw,T10_counts,64557,12439,32,['RequiredCarParkingSpaces'],['HasParking'],{}
+parking_both,T10_counts,64557,12439,33,['RequiredCarParkingSpaces'],[],{}
+prevcancel_uncapped,T10_counts,64557,12439,32,[],[],{}
+prevcancel_flag,T10_counts,64557,12439,32,['HasPreviousCancellations'],['PreviousCancellations'],{}
+requests_uncapped,T10_counts,64557,12439,32,[],[],{}
+requests_flag,T10_counts,64557,12439,32,['HasSpecialRequests'],['TotalOfSpecialRequests'],{}
+drop_HasWaitingList,T11_weak_features,64557,12439,31,[],['HasWaitingList'],{}
+drop_HasParking,T11_weak_features,64557,12439,31,[],['HasParking'],{}
+drop_HasPrevBookingsNotCanceled,T11_weak_features,64557,12439,31,[],['HasPrevBookingsNotCanceled'],{}
+drop_weak_all,T11_weak_features,64557,12439,29,[],"['HasParking', 'HasPrevBookingsNotCanceled', 'HasWaitingList']",{}
+lead_sqrt,T12_transforms,64557,12439,32,[],[],{}
+lead_log1p,T12_transforms,64557,12439,32,[],[],{}
+lead_log1p_added,T12_transforms,64557,12439,33,['LeadTimeLog'],[],{}
+target_log,T12_transforms,64557,12439,32,[],[],{'log_target': True}
+inter_segment_month,T13_interactions,64557,12439,33,['SegmentMonth'],[],{}
+inter_segment_leadbin,T13_interactions,64557,12439,33,['SegmentLeadBin'],[],{}
+inter_room_month,T13_interactions,64557,12439,33,['RoomMonth'],[],{}
+inter_room_segment,T13_interactions,64557,12439,33,['RoomSegment'],[],{}
+inter_room_guests,T13_interactions,64557,12439,33,['RoomGuests'],[],{}
+inter_room_nights,T13_interactions,64557,12439,33,['RoomNights'],[],{}
+inter_segment_customer,T13_interactions,64557,12439,33,['SegmentCustomer'],[],{}
+inter_deposit_customer,T13_interactions,64557,12439,33,['DepositCustomer'],[],{}
+sanity_add_IsCanceled,T15_sanity,64557,12439,33,['IsCanceled'],[],{}
+sanity_add_ReservationStatus,T15_sanity,64557,12439,33,['ReservationStatus'],[],{}
+combo_agent30_country20,C_combinations,64557,12439,32,[],[],{}
+combo_agent30_segcust,C_combinations,64557,12439,33,['SegmentCustomer'],[],{}
+combo_agent30_country20_segcust,C_combinations,64557,12439,33,['SegmentCustomer'],[],{}
+combo_agent30_country20_segcust_season,C_combinations,64557,12439,34,"['Season', 'SegmentCustomer']",[],{}
+combo_agent30_country20_segcust_noassigned,C_combinations,64557,12439,32,['SegmentCustomer'],['AssignedRoomType'],{}
+combo_best_all,C_combinations,64557,12439,33,"['Season', 'SegmentCustomer']",['AssignedRoomType'],{}
+combo_top3,C_combinations,64557,12439,30,[],"['StaysInWeekNights', 'StaysInWeekendNights']",{'two_stage': True}
+combo_top5,C_combinations,64557,12439,29,['RoomSegment'],"['Adults', 'Children', 'StaysInWeekNights', 'StaysInWeekendNights']",{'two_stage': True}
+combo_top10,C_combinations,64557,12439,26,"['ArrivalDateDayOfMonth', 'HasSpecialRequests', 'RoomSegment']","['Adults', 'ArrivalDateWeekNumber', 'ArrivalDateYear', 'AssignedRoomType', 'Children', 'HasWaitingList', 'StaysInWeekNights', 'StaysInWeekendNights', 'TotalOfSpecialRequests']",{'two_stage': True}
