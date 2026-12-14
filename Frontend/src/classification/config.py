@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_PATH = PROJECT_ROOT / "data" / "H2.csv"
 OUT_DIR = PROJECT_ROOT / "outputs" / "classification"
 ARTIFACT_DIR = PROJECT_ROOT / "artifacts" / "classification"
