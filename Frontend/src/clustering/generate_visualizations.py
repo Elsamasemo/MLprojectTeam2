@@ -9,6 +9,7 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
+from scipy.sparse import hstack
 from scipy.cluster.hierarchy import linkage, dendrogram, fcluster
 
 
@@ -22,30 +23,26 @@ PCA_SAMPLE_SIZE = 10_000
 DENDROGRAM_SAMPLE_SIZE = 200
 
 BEST_K = 7
-DENDROGRAM_CUT_DISTANCE = 10.1097
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
-DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
+DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
 REPORT_DIR = ROOT / "report"
 
 REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
-# 2. Load the approved clustering data
+# 2. Load the clustering data
 # --------------------------------------------------
 
 df = pd.read_csv(DATA_PATH)
 
-weights = df["SampleWeight"].to_numpy(dtype=float)
-
 print("Dataset shape:", df.shape)
-print("Represented bookings:", int(weights.sum()))
 
 
 # --------------------------------------------------
-# 3. Select the same approved 11 features
+# 3. Select the 11 clustering features
 # --------------------------------------------------
 
 num_cols = [
@@ -65,37 +62,43 @@ cat_cols = [
     "ReservedRoomType",
 ]
 
-X_num = df[num_cols]
-X_cat = df[cat_cols]
+X_num = df[num_cols].copy()
+X_cat = df[cat_cols].copy()
 
 
 # --------------------------------------------------
-# 4. Apply the same preprocessing
+# 4. Apply preprocessing
 # --------------------------------------------------
 
+# Fill missing numerical values with the median
+X_num = X_num.fillna(X_num.median())
+
+# Fill missing categorical values and convert to strings
+X_cat = X_cat.fillna("Unknown").astype(str)
+
+# Scale numerical features
 scaler = StandardScaler()
+X_num_scaled = scaler.fit_transform(X_num)
 
-scaler.fit(X_num, sample_weight=weights)
-
-X_num_scaled = scaler.transform(X_num)
-
+# One-hot encode categorical features
 encoder = OneHotEncoder(
     handle_unknown="ignore",
-    sparse_output=False
+    sparse_output=True
 )
 
 X_cat_encoded = encoder.fit_transform(X_cat)
 
-X_ready = np.hstack([
+# Combine numerical and categorical features
+X_ready = hstack([
     X_num_scaled,
     X_cat_encoded
-])
+]).tocsr()
 
 print("Encoded feature matrix:", X_ready.shape)
 
 
 # --------------------------------------------------
-# 5. Refit the approved weighted K-Means model
+# 5. Fit K-Means with K=7
 # --------------------------------------------------
 
 kmeans = KMeans(
@@ -104,7 +107,7 @@ kmeans = KMeans(
     n_init=10
 )
 
-kmeans.fit(X_ready, sample_weight=weights)
+kmeans.fit(X_ready)
 
 print("K-Means model fitted with K =", BEST_K)
 
@@ -117,20 +120,20 @@ print("\nGenerating PCA visualization...")
 
 rng_pca = np.random.default_rng(RANDOM_STATE)
 
-probabilities = weights / weights.sum()
+pca_size = min(PCA_SAMPLE_SIZE, len(df))
 
 pca_indices = rng_pca.choice(
     len(df),
-    size=PCA_SAMPLE_SIZE,
-    replace=True,
-    p=probabilities
+    size=pca_size,
+    replace=False
 )
 
-X_pca_sample = X_ready[pca_indices]
+# PCA needs a dense matrix, so convert only the selected sample
+X_pca_sample = X_ready[pca_indices].toarray()
 
 pca_labels = kmeans.labels_[pca_indices]
 
-pca = PCA(n_components=2)
+pca = PCA(n_components=2, random_state=RANDOM_STATE)
 
 X_pca_2d = pca.fit_transform(X_pca_sample)
 
@@ -159,7 +162,7 @@ plt.xlabel("Principal Component 1")
 plt.ylabel("Principal Component 2")
 
 plt.title(
-    "PCA Visualization of Weighted K-Means Clusters (K=7)"
+    "PCA Visualization of K-Means Clusters (K=7)"
 )
 
 plt.legend(
@@ -196,16 +199,18 @@ print("PCA saved to:", pca_path)
 
 print("\nGenerating hierarchical dendrogram...")
 
-rng_dendrogram = np.random.default_rng(RANDOM_STATE)
+rng_dendrogram = np.random.default_rng(RANDOM_STATE + 1)
+
+dendrogram_size = min(DENDROGRAM_SAMPLE_SIZE, len(df))
 
 dendrogram_indices = rng_dendrogram.choice(
     len(df),
-    size=DENDROGRAM_SAMPLE_SIZE,
-    replace=True,
-    p=probabilities
+    size=dendrogram_size,
+    replace=False
 )
 
-X_dendrogram_sample = X_ready[dendrogram_indices]
+# Convert only the small dendrogram sample to dense format
+X_dendrogram_sample = X_ready[dendrogram_indices].toarray()
 
 # Ward linkage using Euclidean distance
 linkage_matrix = linkage(
@@ -214,17 +219,24 @@ linkage_matrix = linkage(
     metric="euclidean"
 )
 
-# Verify the number of clusters at the selected cut distance
+# Calculate a cut distance intended to produce BEST_K clusters
+cut_index = dendrogram_size - BEST_K - 1
+
+lower_distance = linkage_matrix[cut_index, 2]
+upper_distance = linkage_matrix[cut_index + 1, 2]
+
+dendrogram_cut_distance = (lower_distance + upper_distance) / 2
+
 dendrogram_labels = fcluster(
     linkage_matrix,
-    t=DENDROGRAM_CUT_DISTANCE,
+    t=dendrogram_cut_distance,
     criterion="distance"
 )
 
 number_of_clusters = len(np.unique(dendrogram_labels))
 
-print("Dendrogram sample size:", DENDROGRAM_SAMPLE_SIZE)
-print("Cut distance:", DENDROGRAM_CUT_DISTANCE)
+print("Dendrogram sample size:", dendrogram_size)
+print("Cut distance:", round(dendrogram_cut_distance, 4))
 print("Clusters at cut distance:", number_of_clusters)
 
 plt.figure(figsize=(15, 8))
@@ -238,9 +250,9 @@ dendrogram(
 )
 
 plt.axhline(
-    y=DENDROGRAM_CUT_DISTANCE,
+    y=dendrogram_cut_distance,
     linestyle="--",
-    label=f"7-cluster cut ({DENDROGRAM_CUT_DISTANCE})"
+    label=f"Approximate {BEST_K}-cluster cut"
 )
 
 plt.title(

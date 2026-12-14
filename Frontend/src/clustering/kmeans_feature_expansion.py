@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+﻿
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -7,6 +8,8 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 
+from scipy.sparse import hstack
+
 
 # --------------------------------------------------
 # 1. Configuration
@@ -14,10 +17,13 @@ from sklearn.metrics import silhouette_score, davies_bouldin_score
 
 RANDOM_STATE = 42
 K_VALUES = range(2, 9)
-EVAL_SIZE = 10_000
+EVAL_SIZE = 5_000
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
+ROOT = Path(__file__).resolve().parents[3]
+DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+
+OUTPUT_DIR = ROOT / "report" / "clustering_results"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
@@ -26,11 +32,8 @@ DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
 
 df = pd.read_csv(DATA_PATH)
 
-weights = df["SampleWeight"].to_numpy(dtype=float)
-
 print("Dataset shape:", df.shape)
 print("Physical rows:", len(df))
-print("Represented bookings:", int(weights.sum()))
 
 
 # --------------------------------------------------
@@ -53,15 +56,19 @@ baseline_cat_cols = [
     "Meal",
     "ReservedRoomType",
 ]
-
 expanded_num_cols = baseline_num_cols + [
-    "BookingChanges",
     "IsRepeatedGuest",
+    "PreviousCancellations",
     "HasCompany",
+    "TotalGuests",
+    "HasWaitingList",
+    "HasParking",
+    "HasPrevBookingsNotCanceled",
 ]
 
 expanded_cat_cols = baseline_cat_cols + [
     "DistributionChannel",
+    "AssignedRoomType",
 ]
 
 
@@ -71,19 +78,26 @@ expanded_cat_cols = baseline_cat_cols + [
 
 def build_representation(num_cols, cat_cols):
 
-    scaler = StandardScaler()
-    scaler.fit(df[num_cols], sample_weight=weights)
+    X_num = df[num_cols].copy()
+    X_cat = df[cat_cols].copy()
 
-    X_num = scaler.transform(df[num_cols])
+    X_num = X_num.fillna(X_num.median())
+    X_cat = X_cat.fillna("Unknown").astype(str)
+
+    scaler = StandardScaler()
+    X_num_scaled = scaler.fit_transform(X_num)
 
     encoder = OneHotEncoder(
         handle_unknown="ignore",
-        sparse_output=False
+        sparse_output=True
     )
 
-    X_cat = encoder.fit_transform(df[cat_cols])
+    X_cat_encoded = encoder.fit_transform(X_cat)
 
-    return np.hstack([X_num, X_cat])
+    return hstack([
+        X_num_scaled,
+        X_cat_encoded
+    ]).tocsr()
 
 
 X_baseline = build_representation(
@@ -106,13 +120,12 @@ print("Expanded representation:", X_expanded.shape)
 
 rng = np.random.default_rng(RANDOM_STATE)
 
-probabilities = weights / weights.sum()
+eval_size = min(EVAL_SIZE, len(df))
 
 eval_indices = rng.choice(
     len(df),
-    size=EVAL_SIZE,
-    replace=True,
-    p=probabilities
+    size=eval_size,
+    replace=False
 )
 
 
@@ -126,7 +139,7 @@ def run_experiment(name, X):
     print(name)
     print(f"{'=' * 65}")
 
-    X_eval = X[eval_indices]
+    X_eval = X[eval_indices].toarray()
     results = []
 
     for k in K_VALUES:
@@ -139,7 +152,7 @@ def run_experiment(name, X):
             n_init=10
         )
 
-        km.fit(X, sample_weight=weights)
+        km.fit(X)
 
         labels = km.labels_
         eval_labels = labels[eval_indices]
@@ -155,19 +168,16 @@ def run_experiment(name, X):
             eval_labels
         )
 
-        weighted_sizes = (
-            pd.DataFrame({
-                "cluster": labels,
-                "weight": weights
-            })
-            .groupby("cluster")["weight"]
-            .sum()
+        cluster_sizes = (
+            pd.Series(labels)
+            .value_counts()
+            .sort_index()
         )
 
         print("Silhouette:", round(silhouette, 4))
         print("Davies-Bouldin:", round(db_score, 4))
-        print("Weighted cluster sizes:")
-        print(weighted_sizes.sort_index().astype(int).to_string())
+        print("Cluster sizes:")
+        print(cluster_sizes.to_string())
 
         results.append({
             "Representation": name,
@@ -200,6 +210,7 @@ comparison = pd.concat(
 )
 
 print("\n========== FINAL COMPARISON ==========")
+
 print(
     comparison
     .pivot(
@@ -210,3 +221,9 @@ print(
     .round(4)
     .to_string()
 )
+
+comparison_path = OUTPUT_DIR / "feature_expansion_comparison.csv"
+
+comparison.to_csv(comparison_path, index=False)
+
+print("\nComparison saved to:", comparison_path)

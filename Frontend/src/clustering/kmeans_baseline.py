@@ -9,36 +9,23 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 
 
-# --------------------------------------------------
 # 1. Configuration
-# --------------------------------------------------
+ROOT = Path(__file__).resolve().parents[3]
+DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+RESULTS_DIR = ROOT / "report" / "clustering_results"
 
 RANDOM_STATE = 42
 K_VALUES = range(2, 9)
-EVAL_SIZE = 10_000
-
-ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
+EVAL_SIZE = 5000
 
 
-# --------------------------------------------------
-# 2. Load data and separate features from weights
-# --------------------------------------------------
-
+# 2. Load dataset
 df = pd.read_csv(DATA_PATH)
 
 print("Dataset shape:", df.shape)
 
-weights = df["SampleWeight"].to_numpy(dtype=float)
 
-print("Physical rows:", len(df))
-print("Represented bookings:", int(weights.sum()))
-
-
-# --------------------------------------------------
-# 3. Select the approved 11 features
-# --------------------------------------------------
-
+# 3. Select features
 num_cols = [
     "LeadTime",
     "TotalNights",
@@ -56,64 +43,57 @@ cat_cols = [
     "ReservedRoomType",
 ]
 
-X_num = df[num_cols]
-X_cat = df[cat_cols]
+X_num = df[num_cols].copy()
+X_cat = df[cat_cols].copy()
 
 
-# --------------------------------------------------
-# 4. Weighted numerical scaling
-# --------------------------------------------------
+# 4. Handle missing values
+X_num = X_num.fillna(X_num.median())
 
+for col in cat_cols:
+    X_cat[col] = X_cat[col].fillna("Unknown").astype(str)
+
+
+# 5. Scale numerical features
 scaler = StandardScaler()
-
-scaler.fit(X_num, sample_weight=weights)
-
-X_num_scaled = scaler.transform(X_num)
+X_num_scaled = scaler.fit_transform(X_num)
 
 
-# --------------------------------------------------
-# 5. Categorical encoding
-# --------------------------------------------------
-
+# 6. Encode categorical features
 encoder = OneHotEncoder(
     handle_unknown="ignore",
-    sparse_output=False
+    sparse_output=True
 )
 
 X_cat_encoded = encoder.fit_transform(X_cat)
 
 
-# Combine numerical and categorical features
-X_ready = np.hstack([
-    X_num_scaled,
+# 7. Combine features
+from scipy.sparse import csr_matrix, hstack
+
+X_ready = hstack([
+    csr_matrix(X_num_scaled),
     X_cat_encoded
-])
+]).tocsr()
 
 print("Encoded feature matrix:", X_ready.shape)
 
 
-# --------------------------------------------------
-# 6. Prepare frequency-representative evaluation sample
-# --------------------------------------------------
-
+# 8. Create evaluation sample
 rng = np.random.default_rng(RANDOM_STATE)
 
-probabilities = weights / weights.sum()
+eval_size = min(EVAL_SIZE, len(df))
 
 eval_indices = rng.choice(
     len(df),
-    size=EVAL_SIZE,
-    replace=True,
-    p=probabilities
+    size=eval_size,
+    replace=False
 )
 
 X_eval = X_ready[eval_indices]
 
 
-# --------------------------------------------------
-# 7. Compare different values of K
-# --------------------------------------------------
-
+# 9. Compare K values
 results = []
 
 for k in K_VALUES:
@@ -126,10 +106,9 @@ for k in K_VALUES:
         n_init=10
     )
 
-    km.fit(X_ready, sample_weight=weights)
+    km.fit(X_ready)
 
     labels = km.labels_
-
     eval_labels = labels[eval_indices]
 
     silhouette = silhouette_score(
@@ -139,23 +118,16 @@ for k in K_VALUES:
     )
 
     db_score = davies_bouldin_score(
-        X_eval,
+        X_eval.toarray(),
         eval_labels
     )
 
-    weighted_sizes = (
-        pd.DataFrame({
-            "cluster": labels,
-            "weight": weights
-        })
-        .groupby("cluster")["weight"]
-        .sum()
-    )
+    cluster_sizes = pd.Series(labels).value_counts().sort_index()
 
     print("Silhouette:", round(silhouette, 4))
     print("Davies-Bouldin:", round(db_score, 4))
-    print("Weighted cluster sizes:")
-    print(weighted_sizes.sort_index().astype(int))
+    print("Cluster sizes:")
+    print(cluster_sizes)
 
     results.append({
         "K": k,
@@ -164,11 +136,17 @@ for k in K_VALUES:
     })
 
 
-# --------------------------------------------------
-# 8. Final comparison table
-# --------------------------------------------------
-
+# 10. Save results
 results_df = pd.DataFrame(results)
+
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+results_df.to_csv(
+    RESULTS_DIR / "kmeans_results.csv",
+    index=False
+)
 
 print("\n========== FINAL COMPARISON ==========")
 print(results_df.round(4).to_string(index=False))
+
+print("\nResults saved successfully!")
