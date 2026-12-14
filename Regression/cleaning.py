@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 
-DATA_PATH = Path(r"C:\Users\user\ML\MLprojectTeam2\data\H2.csv") #changed path
+DATA_PATH = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\H2.csv") #changed path
 OUT_DIR = DATA_PATH.parent / "cleaned"
 RANDOM_STATE = 42
 TEST_SIZE = 0.15

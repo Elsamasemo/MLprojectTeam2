@@ -32,10 +32,14 @@ from classification_api import router as classification_router
 app.include_router(classification_router)
 from regression_api import router as regression_router
 app.include_router(regression_router)
+from xgb_api import router as xgb_router
+app.include_router(xgb_router)
+from cat_api import router as cat_router
+app.include_router(cat_router)
 HERE = Path(__file__).parent
-EDA_DIR = Path(r"C:\Users\user\ML\MLprojectTeam2\Regression\eda_output")
-DATA_DIR = Path(r"C:\Users\user\ML\MLprojectTeam2\data\cleaned")   # *_train.csv / *_test.csv variants
-RAW_FILE = Path(r"C:\Users\user\ML\MLprojectTeam2\data\H2.csv")  # optional: Path(r"C:\...\H2.csv") to show "before" in Dataset Explorer
+EDA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\Regression\eda_output")
+DATA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\cleaned")   # *_train.csv / *_test.csv variants
+RAW_FILE = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\H2.csv")  # optional: Path(r"C:\...\H2.csv") to show "before" in Dataset Explorer
 RUNS, MODELS_DIR = HERE / "runs", HERE / "models"
 RUNS.mkdir(exist_ok=True)
 MODELS_DIR.mkdir(exist_ok=True)

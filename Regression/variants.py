@@ -29,6 +29,84 @@ COMBOS = {
                     "guests_total_only", "inter_room_segment", "dayofmonth_keep",
                     "requests_flag", "date_index_month", "drop_HasWaitingList",
                     "assigned_none"],
+    # Country Top 10 combinations
+    "combo_country10_company5": [
+        "country_top10",
+        "company_top5",
+    ],
+
+    "combo_country10_segment_month": [
+        "country_top10",
+        "inter_segment_month",
+    ],
+
+    "combo_country10_segment_customer": [
+        "country_top10",
+        "inter_segment_customer",
+    ],
+
+    "combo_country10_assigned": [
+        "country_top10",
+        "assigned_both",
+    ],
+
+    "combo_country10_season": [
+        "country_top10",
+        "season_added",
+    ],
+
+    "combo_country10_company5_segment_month": [
+        "country_top10",
+        "company_top5",
+        "inter_segment_month",
+    ],
+
+    "combo_country10_company5_segment_customer": [
+        "country_top10",
+        "company_top5",
+        "inter_segment_customer",
+    ],
+
+    "combo_country10_assigned_segment_month": [
+        "country_top10",
+        "assigned_both",
+        "inter_segment_month",
+    ],
+
+    "combo_country10_season_segment_month": [
+        "country_top10",
+        "season_added",
+        "inter_segment_month",
+    ],
+
+    "combo_country10_company5_assigned_segment_month": [
+        "country_top10",
+        "company_top5",
+        "assigned_both",
+        "inter_segment_month",
+    ],
+
+    # Country Frequency combinations
+    "combo_freq_company5": [
+        "country_frequency",
+        "company_top5",
+    ],
+
+    "combo_freq_segment_month": [
+        "country_frequency",
+        "inter_segment_month",
+    ],
+
+    "combo_freq_assigned": [
+        "country_frequency",
+        "assigned_both",
+    ],
+
+    "combo_freq_company5_segment_month": [
+        "country_frequency",
+        "company_top5",
+        "inter_segment_month",
+    ],
 }
 
 @dataclass #instead of constructor
