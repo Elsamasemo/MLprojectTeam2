@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import time
 
 import numpy as np
 import pandas as pd
@@ -17,7 +18,7 @@ LINKAGES = ("ward", "complete", "average")
 K_VALUES = range(5, 10)
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
 RESULTS_DIR = ROOT / "report" / "clustering_results"
 
 
@@ -27,14 +28,16 @@ df = pd.read_csv(DATA_PATH)
 print("Dataset shape:", df.shape)
 
 
-# 3. Select features
+# 3. Select the same 13 features used by K-Means
 num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
 
 cat_cols = [
@@ -48,15 +51,14 @@ cat_cols = [
 X_num = df[num_cols].copy()
 X_cat = df[cat_cols].copy()
 
-
-# 4. Handle missing values
+X_num = X_num.apply(pd.to_numeric, errors="coerce")
 X_num = X_num.fillna(X_num.median())
 
 for col in cat_cols:
     X_cat[col] = X_cat[col].fillna("Unknown").astype(str)
 
 
-# 5. Scale and encode
+# 4. Scale and encode
 scaler = StandardScaler()
 X_num_scaled = scaler.fit_transform(X_num)
 
@@ -75,7 +77,7 @@ X_ready = np.hstack([
 print("Encoded feature matrix:", X_ready.shape)
 
 
-# 6. Select random sample without replacement
+# 5. Select random sample without replacement
 rng = np.random.default_rng(RANDOM_STATE)
 
 sample_size = min(SAMPLE_SIZE, len(df))
@@ -91,11 +93,18 @@ X_sample = X_ready[sample_indices]
 print("Sample size:", len(X_sample))
 
 
-# 7. Default baseline
-print("\n========== BASELINE: DEFAULTS ==========")
+# 6. Baseline experiment
+print("\n========== BASELINE: DEFAULT CONFIGURATION ==========")
 
-baseline = AgglomerativeClustering()
+baseline = AgglomerativeClustering(
+    n_clusters=2,
+    linkage="ward",
+    metric="euclidean"
+)
+
+start_time = time.perf_counter()
 baseline_labels = baseline.fit_predict(X_sample)
+baseline_time = time.perf_counter() - start_time
 
 baseline_sizes = (
     pd.Series(baseline_labels)
@@ -114,14 +123,26 @@ baseline_db = davies_bouldin_score(
 print("Configuration: K=2, linkage=ward")
 print("Silhouette:", round(baseline_silhouette, 4))
 print("Davies-Bouldin:", round(baseline_db, 4))
+print("Training time (seconds):", round(baseline_time, 2))
 print("Cluster sizes:")
 print(baseline_sizes.to_string())
 
 
-# 8. Search different linkage methods and K values
+# 7. Search different linkage methods and K values
 results = []
 
-print("\n========== AGGLOMERATIVE SEARCH ==========")
+results.append({
+    "Experiment": "Baseline",
+    "Linkage": "ward",
+    "K": 2,
+    "Silhouette": baseline_silhouette,
+    "DaviesBouldin": baseline_db,
+    "SmallestCluster": int(baseline_sizes.min()),
+    "LargestCluster": int(baseline_sizes.max()),
+    "TrainingTimeSeconds": baseline_time
+})
+
+print("\n========== AGGLOMERATIVE OPTIMIZATION SEARCH ==========")
 
 for linkage_name in LINKAGES:
 
@@ -135,7 +156,9 @@ for linkage_name in LINKAGES:
             metric="euclidean"
         )
 
+        start_time = time.perf_counter()
         labels = model.fit_predict(X_sample)
+        training_time = time.perf_counter() - start_time
 
         sizes = pd.Series(labels).value_counts()
 
@@ -148,23 +171,26 @@ for linkage_name in LINKAGES:
         )
 
         row = {
+            "Experiment": "Optimized",
             "Linkage": linkage_name,
             "K": k,
             "Silhouette": silhouette,
             "DaviesBouldin": db_score,
             "SmallestCluster": int(sizes.min()),
-            "LargestCluster": int(sizes.max())
+            "LargestCluster": int(sizes.max()),
+            "TrainingTimeSeconds": training_time
         }
 
         results.append(row)
 
         print("Silhouette:", round(silhouette, 4))
         print("Davies-Bouldin:", round(db_score, 4))
+        print("Training time (seconds):", round(training_time, 2))
         print("Smallest cluster:", int(sizes.min()))
         print("Largest cluster:", int(sizes.max()))
 
 
-# 9. Save results
+# 8. Save results
 results_df = pd.DataFrame(results)
 
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -174,11 +200,11 @@ results_df.to_csv(
     index=False
 )
 
-print("\n========== SEARCH RESULTS ==========")
+
+# 9. Display comparison
+print("\n========== BASELINE AND OPTIMIZATION RESULTS ==========")
 print(results_df.round(4).to_string(index=False))
 
-
-# 10. Display Ward K=7
 selected = results_df[
     (results_df["Linkage"] == "ward") &
     (results_df["K"] == 7)

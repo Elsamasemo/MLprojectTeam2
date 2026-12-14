@@ -1,9 +1,11 @@
 
 from pathlib import Path
+import time
 
 import numpy as np
 import pandas as pd
 
+from scipy.sparse import csr_matrix, hstack
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, davies_bouldin_score
@@ -11,7 +13,8 @@ from sklearn.metrics import silhouette_score, davies_bouldin_score
 
 # 1. Configuration
 ROOT = Path(__file__).resolve().parents[3]
-DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
 RESULTS_DIR = ROOT / "report" / "clustering_results"
 
 RANDOM_STATE = 42
@@ -25,14 +28,16 @@ df = pd.read_csv(DATA_PATH)
 print("Dataset shape:", df.shape)
 
 
-# 3. Select features
+# 3. Select the 13 clustering features
 num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
 
 cat_cols = [
@@ -46,20 +51,20 @@ cat_cols = [
 X_num = df[num_cols].copy()
 X_cat = df[cat_cols].copy()
 
-
-# 4. Handle missing values
+# Ensure numerical columns have numeric values
+X_num = X_num.apply(pd.to_numeric, errors="coerce")
 X_num = X_num.fillna(X_num.median())
 
 for col in cat_cols:
     X_cat[col] = X_cat[col].fillna("Unknown").astype(str)
 
 
-# 5. Scale numerical features
+# 4. Scale numerical features
 scaler = StandardScaler()
 X_num_scaled = scaler.fit_transform(X_num)
 
 
-# 6. Encode categorical features
+# 5. Encode categorical features
 encoder = OneHotEncoder(
     handle_unknown="ignore",
     sparse_output=True
@@ -68,9 +73,7 @@ encoder = OneHotEncoder(
 X_cat_encoded = encoder.fit_transform(X_cat)
 
 
-# 7. Combine features
-from scipy.sparse import csr_matrix, hstack
-
+# 6. Combine features
 X_ready = hstack([
     csr_matrix(X_num_scaled),
     X_cat_encoded
@@ -79,7 +82,7 @@ X_ready = hstack([
 print("Encoded feature matrix:", X_ready.shape)
 
 
-# 8. Create evaluation sample
+# 7. Create evaluation sample
 rng = np.random.default_rng(RANDOM_STATE)
 
 eval_size = min(EVAL_SIZE, len(df))
@@ -93,8 +96,9 @@ eval_indices = rng.choice(
 X_eval = X_ready[eval_indices]
 
 
-# 9. Compare K values
+# 8. Compare K values
 results = []
+cluster_size_results = []
 
 for k in K_VALUES:
 
@@ -106,7 +110,9 @@ for k in K_VALUES:
         n_init=10
     )
 
+    start_time = time.perf_counter()
     km.fit(X_ready)
+    training_time = time.perf_counter() - start_time
 
     labels = km.labels_
     eval_labels = labels[eval_indices]
@@ -122,30 +128,50 @@ for k in K_VALUES:
         eval_labels
     )
 
-    cluster_sizes = pd.Series(labels).value_counts().sort_index()
+    cluster_sizes = (
+        pd.Series(labels)
+        .value_counts()
+        .sort_index()
+    )
 
     print("Silhouette:", round(silhouette, 4))
     print("Davies-Bouldin:", round(db_score, 4))
+    print("Training time (seconds):", round(training_time, 2))
     print("Cluster sizes:")
     print(cluster_sizes)
 
     results.append({
         "K": k,
         "Silhouette": silhouette,
-        "DaviesBouldin": db_score
+        "DaviesBouldin": db_score,
+        "TrainingTimeSeconds": training_time
     })
 
+    for cluster_id, size in cluster_sizes.items():
+        cluster_size_results.append({
+            "K": k,
+            "Cluster": cluster_id,
+            "Size": size
+        })
 
-# 10. Save results
-results_df = pd.DataFrame(results)
 
+# 9. Save results
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+results_df = pd.DataFrame(results)
 
 results_df.to_csv(
     RESULTS_DIR / "kmeans_results.csv",
     index=False
 )
 
+pd.DataFrame(cluster_size_results).to_csv(
+    RESULTS_DIR / "kmeans_cluster_sizes_by_k.csv",
+    index=False
+)
+
+
+# 10. Final comparison
 print("\n========== FINAL COMPARISON ==========")
 print(results_df.round(4).to_string(index=False))
 

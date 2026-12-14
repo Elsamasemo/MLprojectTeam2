@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import time
 
 import numpy as np
 import pandas as pd
@@ -24,7 +25,7 @@ REFINED_EPS = tuple(
 REFINED_MIN_SAMPLES = (10, 15, 20)
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
 RESULTS_DIR = ROOT / "report" / "clustering_results"
 
 
@@ -34,14 +35,16 @@ df = pd.read_csv(DATA_PATH)
 print("Dataset shape:", df.shape)
 
 
-# 3. Select features
+# 3. Select the same 13 features used by K-Means
 num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
 
 cat_cols = [
@@ -55,15 +58,14 @@ cat_cols = [
 X_num = df[num_cols].copy()
 X_cat = df[cat_cols].copy()
 
-
-# 4. Handle missing values
+X_num = X_num.apply(pd.to_numeric, errors="coerce")
 X_num = X_num.fillna(X_num.median())
 
 for col in cat_cols:
     X_cat[col] = X_cat[col].fillna("Unknown").astype(str)
 
 
-# 5. Scale and encode
+# 4. Scale and encode
 scaler = StandardScaler()
 X_num_scaled = scaler.fit_transform(X_num)
 
@@ -82,7 +84,7 @@ X_ready = np.hstack([
 print("Encoded feature matrix:", X_ready.shape)
 
 
-# 6. Random sample without replacement
+# 5. Random sample without replacement
 rng = np.random.default_rng(RANDOM_STATE)
 
 sample_size = min(SAMPLE_SIZE, len(df))
@@ -99,7 +101,7 @@ print("Sample size:", len(X_sample))
 print("Euclidean distance is used throughout.")
 
 
-# 7. Evaluation function
+# 6. Evaluation function
 def evaluate_dbscan(eps, min_samples, stage):
 
     model = DBSCAN(
@@ -108,7 +110,9 @@ def evaluate_dbscan(eps, min_samples, stage):
         metric="euclidean"
     )
 
+    start_time = time.perf_counter()
     labels = model.fit_predict(X_sample)
+    training_time = time.perf_counter() - start_time
 
     noise_mask = labels == -1
     non_noise_mask = ~noise_mask
@@ -160,7 +164,8 @@ def evaluate_dbscan(eps, min_samples, stage):
         "SmallestCluster": smallest,
         "LargestCluster": largest,
         "SilhouetteNonNoise": silhouette,
-        "DaviesBouldinNonNoise": db_score
+        "DaviesBouldinNonNoise": db_score,
+        "TrainingTimeSeconds": training_time
     }
 
     print(
@@ -168,22 +173,25 @@ def evaluate_dbscan(eps, min_samples, stage):
         f"min_samples={min_samples:2d} | "
         f"clusters={cluster_count:2d}, "
         f"noise={noise_count:4d} ({noise_pct:5.2f}%), "
+        f"smallest={smallest:4d}, "
         f"largest={largest:4d}, "
-        f"silhouette={silhouette:.4f}, DB={db_score:.4f}"
+        f"silhouette={silhouette:.4f}, "
+        f"DB={db_score:.4f}, "
+        f"time={training_time:.2f}s"
     )
 
     return result, labels
 
 
-# 8. Default baseline
+# 7. Default baseline
 print("\n========== BASELINE: DEFAULTS ==========")
 
-baseline_result, _ = evaluate_dbscan(
+baseline_result, baseline_labels = evaluate_dbscan(
     0.5, 5, "baseline"
 )
 
 
-# 9. 10th-nearest-neighbor diagnostic
+# 8. 10th-nearest-neighbor diagnostic
 print("\n========== 10TH-NEAREST-NEIGHBOR DISTANCES ==========")
 
 neighbors = NearestNeighbors(
@@ -202,7 +210,7 @@ for percentile in (25, 50, 75, 90, 95, 99):
     print(f"{percentile}th percentile: {value:.4f}")
 
 
-# 10. Initial and refined experiments
+# 9. Initial and refined experiments
 results = [baseline_result]
 labels_by_config = {}
 
@@ -240,7 +248,7 @@ for eps in REFINED_EPS:
         labels_by_config[config] = labels
 
 
-# 11. Inspect representative configuration
+# 10. Inspect representative configuration
 print("\n========== REPRESENTATIVE CONFIGURATION ==========")
 
 selected_config = (1.5, 15)
@@ -266,7 +274,7 @@ print("Non-noise cluster sizes:")
 print(selected_sizes.to_string())
 
 
-# 12. Save results
+# 11. Save results
 results_df = pd.DataFrame(results)
 
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -283,6 +291,7 @@ print("\nEvaluation notes:")
 print("- DBSCAN metrics exclude noise observations.")
 print("- Silhouette uses a random sample of up to 2,000 non-noise rows.")
 print("- Davies-Bouldin uses all non-noise rows.")
+print("- Training time measures DBSCAN fitting, not metric calculation.")
 print("- Sampling is without replacement.")
 
 print("\nResults saved successfully!")

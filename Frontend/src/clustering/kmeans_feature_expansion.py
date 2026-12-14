@@ -11,77 +11,65 @@ from sklearn.metrics import silhouette_score, davies_bouldin_score
 from scipy.sparse import hstack
 
 
-# --------------------------------------------------
 # 1. Configuration
-# --------------------------------------------------
-
 RANDOM_STATE = 42
 K_VALUES = range(2, 9)
 EVAL_SIZE = 5_000
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
 
 OUTPUT_DIR = ROOT / "report" / "clustering_results"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# --------------------------------------------------
-# 2. Load data
-# --------------------------------------------------
-
+# 2. Load dataset
 df = pd.read_csv(DATA_PATH)
 
 print("Dataset shape:", df.shape)
-print("Physical rows:", len(df))
 
 
-# --------------------------------------------------
-# 3. Define baseline and expanded features
-# --------------------------------------------------
-
-baseline_num_cols = [
+# 3. Define feature representations
+all_num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
 
-baseline_cat_cols = [
+all_cat_cols = [
     "MarketSegment",
     "DepositType",
     "CustomerType",
     "Meal",
     "ReservedRoomType",
 ]
-expanded_num_cols = baseline_num_cols + [
-    "IsRepeatedGuest",
-    "PreviousCancellations",
-    "HasCompany",
-    "TotalGuests",
-    "HasWaitingList",
-    "HasParking",
-    "HasPrevBookingsNotCanceled",
+
+reduced_num_cols = [
+    "LeadTime",
+    "TotalNights",
+    "Adults",
+    "Children",
+    "TotalOfSpecialRequests",
 ]
 
-expanded_cat_cols = baseline_cat_cols + [
-    "DistributionChannel",
-    "AssignedRoomType",
-]
+reduced_cat_cols = all_cat_cols.copy()
 
 
-# --------------------------------------------------
-# 4. Build a representation
-# --------------------------------------------------
+# 4. Build feature representation
+def build_representation(num_cols, cat_cols, indices):
 
-def build_representation(num_cols, cat_cols):
+    X_num = df.iloc[indices][num_cols].copy()
+    X_cat = df.iloc[indices][cat_cols].copy()
 
-    X_num = df[num_cols].copy()
-    X_cat = df[cat_cols].copy()
-
+    X_num = X_num.apply(pd.to_numeric, errors="coerce")
     X_num = X_num.fillna(X_num.median())
+
     X_cat = X_cat.fillna("Unknown").astype(str)
 
     scaler = StandardScaler()
@@ -100,24 +88,7 @@ def build_representation(num_cols, cat_cols):
     ]).tocsr()
 
 
-X_baseline = build_representation(
-    baseline_num_cols,
-    baseline_cat_cols
-)
-
-X_expanded = build_representation(
-    expanded_num_cols,
-    expanded_cat_cols
-)
-
-print("\nBaseline representation:", X_baseline.shape)
-print("Expanded representation:", X_expanded.shape)
-
-
-# --------------------------------------------------
-# 5. Create one shared evaluation sample
-# --------------------------------------------------
-
+# 5. Create one shared sample
 rng = np.random.default_rng(RANDOM_STATE)
 
 eval_size = min(EVAL_SIZE, len(df))
@@ -128,23 +99,36 @@ eval_indices = rng.choice(
     replace=False
 )
 
+print("\nEvaluation sample size:", eval_size)
 
-# --------------------------------------------------
-# 6. Run K-Means experiments
-# --------------------------------------------------
 
+# 6. Build both representations on the same sample
+X_full = build_representation(
+    all_num_cols,
+    all_cat_cols,
+    eval_indices
+)
+
+X_reduced = build_representation(
+    reduced_num_cols,
+    reduced_cat_cols,
+    eval_indices
+)
+
+print("Full representation:", X_full.shape)
+print("Reduced representation:", X_reduced.shape)
+
+
+# 7. Run experiments
 def run_experiment(name, X):
 
-    print(f"\n{'=' * 65}")
+    print(f"\n{'=' * 60}")
     print(name)
-    print(f"{'=' * 65}")
+    print(f"{'=' * 60}")
 
-    X_eval = X[eval_indices].toarray()
     results = []
 
     for k in K_VALUES:
-
-        print(f"\n---------- K = {k} ----------")
 
         km = KMeans(
             n_clusters=k,
@@ -152,20 +136,17 @@ def run_experiment(name, X):
             n_init=10
         )
 
-        km.fit(X)
-
-        labels = km.labels_
-        eval_labels = labels[eval_indices]
+        labels = km.fit_predict(X)
 
         silhouette = silhouette_score(
-            X_eval,
-            eval_labels,
+            X,
+            labels,
             metric="euclidean"
         )
 
         db_score = davies_bouldin_score(
-            X_eval,
-            eval_labels
+            X.toarray(),
+            labels
         )
 
         cluster_sizes = (
@@ -174,56 +155,52 @@ def run_experiment(name, X):
             .sort_index()
         )
 
+        print(f"\nK = {k}")
         print("Silhouette:", round(silhouette, 4))
         print("Davies-Bouldin:", round(db_score, 4))
-        print("Cluster sizes:")
-        print(cluster_sizes.to_string())
+        print("Smallest cluster:", cluster_sizes.min())
+        print("Largest cluster:", cluster_sizes.max())
 
         results.append({
             "Representation": name,
             "K": k,
             "Silhouette": silhouette,
             "DaviesBouldin": db_score,
+            "SmallestCluster": cluster_sizes.min(),
+            "LargestCluster": cluster_sizes.max(),
         })
 
     return pd.DataFrame(results)
 
 
-baseline_results = run_experiment(
-    "BASELINE: 11 FEATURES",
-    X_baseline
+full_results = run_experiment(
+    "FULL: 13 FEATURES",
+    X_full
 )
 
-expanded_results = run_experiment(
-    "EXPANDED: 15 FEATURES",
-    X_expanded
+reduced_results = run_experiment(
+    "REDUCED: 10 FEATURES",
+    X_reduced
 )
 
 
-# --------------------------------------------------
-# 7. Compare both representations
-# --------------------------------------------------
-
+# 8. Compare results
 comparison = pd.concat(
-    [baseline_results, expanded_results],
+    [full_results, reduced_results],
     ignore_index=True
 )
 
 print("\n========== FINAL COMPARISON ==========")
 
-print(
-    comparison
-    .pivot(
-        index="K",
-        columns="Representation",
-        values=["Silhouette", "DaviesBouldin"]
-    )
-    .round(4)
-    .to_string()
+print(comparison.round(4).to_string(index=False))
+
+comparison_path = (
+    OUTPUT_DIR / "feature_selection_comparison.csv"
 )
 
-comparison_path = OUTPUT_DIR / "feature_expansion_comparison.csv"
-
-comparison.to_csv(comparison_path, index=False)
+comparison.to_csv(
+    comparison_path,
+    index=False
+)
 
 print("\nComparison saved to:", comparison_path)

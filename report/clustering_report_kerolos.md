@@ -1,55 +1,58 @@
-# CSE382 — Clustering Report
+# Clustering Experiments Report
 
-**Status:** Updated experimental report
-**Date:** 14 December 2026
-**Scope:** Clustering task only
+**Project:** Hotel Booking Demand Analysis  
+**Contributor:** Kerolos Ayman  
+**Task:** Unsupervised Learning – Clustering
 
-> This report documents the clustering contribution. It does not change or redefine teammates' data-cleaning, regression, classification, or other work.
+---
 
-## 1. Objective
+## 1. Introduction
 
-Apply unsupervised clustering to the cleaned hotel-booking dataset, compare multiple algorithms and configurations, evaluate the resulting groups using internal clustering metrics, and select a defensible clustering approach.
+The purpose of this work is to apply unsupervised learning techniques to hotel booking data to discover groups of bookings with similar characteristics.
 
-Three algorithms were investigated:
+Three clustering algorithms were implemented and evaluated:
 
-- K-Means
-- Agglomerative Hierarchical Clustering
-- DBSCAN
+1. K-Means
+2. Agglomerative Clustering
+3. DBSCAN
 
-Feature expansion experiments were also conducted to investigate whether additional booking attributes improved K-Means results.
+The experiments compare different configurations using Silhouette Score, Davies–Bouldin Index, cluster sizes, and execution time. The resulting clusters are also examined to understand their characteristics.
 
-**Preferred baseline solution:** K-Means with K=7 using the original 11 selected input features. This is the most defensible baseline among the tested configurations when considering both clustering metrics and cluster-size distribution. It is not a claim that the dataset objectively contains exactly seven natural groups.
+## 2. Dataset Description
 
-## 2. Input Data
+The clustering experiments use the **H2 City Hotel dataset**.
 
-The experiments documented in this report use:
+The original dataset contains:
 
-- Input file: `data/cleaned/base_train.csv`
-- Physical rows: **64,557**
-- Original columns: **32**
-- Frequency weights: **not used**
-- Sample-weight column: **not available in this dataset**
+- 79,330 booking records.
+- 31 original columns.
 
-All experiments in this report use the unweighted dataset. Earlier results obtained from `data/best_train_weighted.csv` are not included as current experimental results.
+After preprocessing, the clustering dataset contains:
 
-The clustering experiments use the available cleaned data as supplied. Cleaning-stage decisions and discrepancies are outside the scope of this report.
+- 79,330 records.
+- 13 clustering features.
+- One additional `RowID` column used to identify the original rows.
 
-## 3. Feature Selection and Preprocessing
+No records were removed during preparation, and the prepared dataset contains no missing values.
 
-### 3.1 Baseline Feature Selection
+The prepared dataset is saved as:
 
-The baseline representation uses 11 selected features.
+`data/cleaned/clustering_data.csv`
 
-**Numerical features:**
+### 2.1 Feature Selection
+
+The clustering process uses eight numerical features:
 
 - `LeadTime`
 - `TotalNights`
 - `Adults`
 - `Children`
-- `ADR`
 - `TotalOfSpecialRequests`
+- `PreviousCancellations`
+- `IsRepeatedGuest`
+- `HasCompany`
 
-**Categorical features:**
+And five categorical features:
 
 - `MarketSegment`
 - `DepositType`
@@ -57,492 +60,539 @@ The baseline representation uses 11 selected features.
 - `Meal`
 - `ReservedRoomType`
 
-### 3.2 Feature Exclusions
+`TotalNights` is derived from the number of weekend nights and week nights.
 
-The following considerations guided the baseline representation:
+`HasCompany` is derived from whether a company value is available.
 
-- `AssignedRoomType` was excluded from the baseline because it can represent a later operational room-assignment decision rather than the originally requested room type.
-- `Agent` and `Country` were excluded because of their high cardinality and potential to dominate distances.
-- `ArrivalDateYear` and `ArrivalDateWeekNumber` were omitted initially because of time-coverage and redundancy concerns.
-- `StaysInWeekendNights` and `StaysInWeekNights` were represented by `TotalNights` to avoid overlapping stay-duration features.
-- Other booking indicators were considered in the feature-expansion experiments rather than included in the baseline.
+### 2.2 Excluded Features and Data Leakage Prevention
 
-### 3.3 Preprocessing
+Some columns were excluded because they are not appropriate for the intended clustering analysis.
 
-The same baseline preprocessing approach was used across the principal experiments:
+These include:
 
-1. Numerical missing values were filled using the median.
-2. Categorical missing values were filled with `"Unknown"`.
-3. Numerical features were standardized using `StandardScaler`.
-4. Categorical features were transformed using `OneHotEncoder(handle_unknown="ignore")`.
-5. Numerical and categorical matrices were combined into a sparse feature matrix.
-
-The resulting baseline representation contains **32 encoded dimensions**.
-
-The expanded representations contain different numbers of encoded dimensions, as documented in Section 8.
-
-## 4. Evaluation Methodology
-
-### K-Means
-
-- Fitted on all 64,557 physical rows.
-- `random_state=42`.
-- `n_init=10`.
-- K values from 2 to 8 were evaluated.
-- Internal metrics were calculated on a fixed random sample of 5,000 observations selected without replacement.
-
-### Agglomerative Clustering
-
-- Fitted and evaluated on a random sample of 5,000 observations selected without replacement.
-- Linkage methods: Ward, Complete, and Average.
-- Cluster counts from K=5 to K=9 were tested.
-- The default two-cluster Ward configuration was also evaluated.
-
-### DBSCAN
-
-- Fitted on a random sample of 5,000 observations selected without replacement.
-- Euclidean distance was used.
-- The initial and refined parameter searches investigated different combinations of `eps` and `min_samples`.
-- Silhouette evaluation used up to 2,000 non-noise observations.
-- Davies–Bouldin evaluation used all non-noise observations.
-
-### Evaluation Metrics
-
-Two internal metrics were used:
-
-- **Silhouette Score:** higher values indicate better separation and cohesion.
-- **Davies–Bouldin Index:** lower values indicate better separation relative to within-cluster dispersion.
-
-These metrics do not establish business usefulness or prove that clusters are natural customer categories. Cluster-size distribution and interpretability must also be considered.
-
-## 5. K-Means Experiments
-
-### 5.1 K Selection
-
-K-Means was fitted on the full dataset for each tested K. Evaluation used the same 5,000-row sample.
-
-| K | Silhouette | Davies–Bouldin |
-|---:|---:|---:|
-| 2 | 0.1621 | 2.1887 |
-| 3 | 0.1643 | 1.8577 |
-| 4 | 0.1655 | 1.7455 |
-| 5 | 0.1632 | 1.7815 |
-| 6 | 0.1706 | 1.7102 |
-| **7** | **0.1780** | **1.5807** |
-| 8 | 0.1614 | 1.6682 |
-
-**Interpretation:**
-
-K=7 achieved the highest Silhouette Score and the lowest Davies–Bouldin Index among the tested values. It is therefore retained as the preferred baseline K-Means configuration.
-
-The scores indicate modest separation rather than perfectly distinct clusters. K=7 is the best-supported tested choice, not a globally optimal cluster count.
-
-### 5.2 K=7 Cluster Sizes
-
-The full-data K-Means model produced the following physical row counts:
-
-| Cluster | Number of rows | Percentage |
-|---|---:|---:|
-| C0 | 10,538 | 16.32% |
-| C1 | 6,278 | 9.72% |
-| C2 | 8,979 | 13.91% |
-| C3 | 4,052 | 6.28% |
-| C4 | 13,431 | 20.80% |
-| C5 | 3,217 | 4.98% |
-| C6 | 18,062 | 27.98% |
-| **Total** | **64,557** | **100%** |
-
-All seven clusters are non-empty. Their sizes are not equal, but the baseline solution does not collapse into one overwhelmingly dominant cluster.
-
-### 5.3 Numerical Cluster Profiles
-
-After fitting the selected K-Means model on the full dataset, numerical feature means and medians were calculated for each cluster.
-
-The following table presents the mean values.
-
-| Cluster | LeadTime | TotalNights | Adults | Children | ADR | Special Requests |
-|---|---:|---:|---:|---:|---:|---:|
-| C0 | 55.59 | 2.20 | 0.99 | 0.00 | 92.51 | 0.25 |
-| C1 | 81.15 | 3.18 | 2.54 | 0.00 | 160.26 | 0.76 |
-| C2 | 313.05 | 2.58 | 1.94 | 0.00 | 85.00 | 0.12 |
-| C3 | 85.21 | 3.18 | 1.89 | 1.45 | 156.90 | 0.95 |
-| C4 | 77.77 | 2.95 | 1.96 | 0.00 | 106.84 | 1.49 |
-| C5 | 106.30 | 8.06 | 1.88 | 0.04 | 103.06 | 0.57 |
-| C6 | 71.60 | 2.72 | 2.01 | 0.00 | 93.31 | 0.08 |
-
-The median values provide additional context:
-
-| Cluster | LeadTime | TotalNights | Adults | Children | ADR | Special Requests |
-|---|---:|---:|---:|---:|---:|---:|
-| C0 | 27 | 2 | 1 | 0 | 90.00 | 0 |
-| C1 | 65 | 3 | 3 | 0 | 154.95 | 1 |
-| C2 | 301 | 2 | 2 | 0 | 81.28 | 0 |
-| C3 | 62 | 3 | 2 | 1 | 150.50 | 1 |
-| C4 | 55 | 3 | 2 | 0 | 105.00 | 1 |
-| C5 | 97 | 7 | 2 | 0 | 99.00 | 0 |
-| C6 | 61 | 3 | 2 | 0 | 91.80 | 0 |
-
-### 5.4 Categorical Cluster Profiles
-
-The most frequent category for each categorical feature was examined within every cluster.
-
-| Cluster | Market Segment | Deposit Type | Customer Type | Meal | Reserved Room |
-|---|---|---|---|---|---|
-| C0 | Online TA (27.90%) | No Deposit (85.05%) | Transient (68.01%) | BB (85.78%) | A (89.44%) |
-| C1 | Online TA (85.97%) | No Deposit (99.33%) | Transient (94.30%) | BB (90.76%) | D (76.44%) |
-| C2 | Groups (58.55%) | Non Refund (60.88%) | Transient (57.23%) | BB (83.81%) | A (98.71%) |
-| C3 | Online TA (79.44%) | No Deposit (99.93%) | Transient (91.49%) | BB (89.88%) | A (43.76%) |
-| C4 | Online TA (89.91%) | No Deposit (99.96%) | Transient (87.47%) | BB (66.57%) | A (84.05%) |
-| C5 | Online TA (70.22%) | No Deposit (97.61%) | Transient (88.93%) | BB (77.31%) | A (69.75%) |
-| C6 | Online TA (33.42%) | No Deposit (82.54%) | Transient (71.80%) | BB (74.79%) | A (90.49%) |
-
-Percentages represent the proportion of observations in the corresponding cluster belonging to the listed category.
-
-### 5.5 Cluster Interpretation
-
-Combining the numerical and categorical profiles provides the following preliminary interpretations:
-
-- **Cluster 0 — Short, low-occupancy stays:** Represents 16.32% of the dataset. It has an average stay of 2.20 nights and approximately one adult per booking. Its average ADR is 92.51. Reserved room type A and BB meals are strongly represented.
-
-- **Cluster 1 — Higher-rate, larger adult bookings:** Represents 9.72% of the dataset. It has the highest average ADR (160.26) and the highest average adult count (2.54). Online TA bookings and reserved room type D are strongly represented.
-
-- **Cluster 2 — Very early bookings:** Represents 13.91% of the dataset. Its average lead time is approximately 313 days, substantially higher than all other clusters. Group bookings account for 58.55%, and non-refundable deposits account for 60.88%.
-
-- **Cluster 3 — Bookings with children:** Represents 6.28% of the dataset. It has the highest average number of children (1.45) and an average stay of 3.18 nights. Its average ADR is 156.90, and Online TA is the dominant market segment.
-
-- **Cluster 4 — Bookings with more special requests:** Represents 20.80% of the dataset. It has the highest average number of special requests (1.49). Online TA accounts for 89.91% of the cluster, while reserved room type A accounts for 84.05%.
-
-- **Cluster 5 — Long-stay bookings:** Represents 4.98% of the dataset and is the smallest cluster. Its average stay is 8.06 nights, considerably higher than the other clusters.
-
-- **Cluster 6 — Lower-request, standard-length bookings:** Represents 27.98% of the dataset and is the largest cluster. It has an average stay of 2.72 nights and the lowest average number of special requests (0.08).
-
-These descriptions are based on observed feature patterns. They are preliminary interpretations rather than externally validated customer personas or definitive business categories.
-
-### 5.6 Baseline K-Means Conclusion
-
-The baseline K=7 solution is retained because:
-
-1. It achieved the strongest Silhouette and Davies–Bouldin results among K=2–8.
-2. All seven clusters contain observations.
-3. Its cluster-size distribution is more balanced than the first expanded representation.
-4. It uses a relatively compact and interpretable set of 11 input features.
-5. The numerical and categorical profiles provide distinguishable characteristics for preliminary interpretation.
-
-## 6. Agglomerative Hierarchical Clustering
-
-Agglomerative experiments used a 5,000-observation sample. Ward, Complete, and Average linkage were tested with K=5–9.
-
-### 6.1 Linkage and Cluster-Count Comparison
-
-| Linkage | K | Silhouette | Davies–Bouldin | Smallest cluster | Largest cluster |
-|---|---:|---:|---:|---:|---:|
-| Ward | 5 | 0.1575 | 1.8014 | 347 | 2,503 |
-| Ward | 6 | 0.1270 | 2.0250 | 347 | 1,460 |
-| Ward | 7 | 0.1298 | 1.8595 | 107 | 1,353 |
-| Ward | 8 | 0.1401 | 1.7225 | 107 | 1,353 |
-| Ward | 9 | 0.1437 | 1.7182 | 107 | 1,353 |
-| Complete | 5 | 0.1876 | 1.6839 | 9 | 4,422 |
-| Complete | 6 | 0.1725 | 1.5740 | 9 | 4,422 |
-| Complete | 7 | 0.1178 | 1.7716 | 9 | 3,868 |
-| Complete | 8 | 0.0972 | 1.7314 | 9 | 3,868 |
-| Complete | 9 | 0.0707 | 1.5958 | 9 | 3,868 |
-| Average | 5 | 0.3570 | 1.0877 | 6 | 4,823 |
-| Average | 6 | 0.3520 | 0.9785 | 1 | 4,823 |
-| Average | 7 | 0.3511 | 0.9518 | 1 | 4,823 |
-| Average | 8 | 0.2964 | 0.9713 | 1 | 4,821 |
-| Average | 9 | 0.2833 | 0.8961 | 1 | 4,821 |
-
-### 6.2 Baseline Configuration
-
-The default two-cluster Ward configuration produced:
-
-| Metric | Result |
-|---|---:|
-| Silhouette | 0.3393 |
-| Davies–Bouldin | 1.3360 |
-| Cluster sizes | 4,653 and 347 |
-
-Although its internal metrics are stronger, this configuration produces a highly imbalanced two-cluster split.
-
-### 6.3 Interpretation and Selection
-
-- Ward produces a more practical distribution for a multi-cluster comparison than Complete or Average linkage.
-- Complete linkage creates very small clusters alongside a dominant cluster.
-- Average linkage has attractive numerical scores but extreme imbalance, including singleton clusters.
-- Ward K=7 is retained as the practical seven-cluster hierarchical comparison, although it does not achieve the strongest numerical scores.
-
-This demonstrates why cluster balance and usefulness must be considered alongside internal metrics.
-
-## 7. DBSCAN
-
-DBSCAN was tested on a 5,000-observation sample.
-
-### 7.1 Parameter Exploration
-
-The baseline configuration was:
-
-- `eps=0.5`
-- `min_samples=5`
-
-The initial parameter grid tested:
-
-- `eps`: 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.2, 2.5
-- `min_samples`: 5, 10, 15
-
-A refined grid tested:
-
-- `eps`: 1.30 through 1.70 in increments of 0.05
-- `min_samples`: 10, 15, 20
-
-### 7.2 Baseline and Representative Configuration
-
-| Configuration | eps | min_samples | Clusters | Noise observations | Noise % | Silhouette | Davies–Bouldin |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline | 0.5 | 5 | 159 | 2,517 | 50.34% | 0.3489 | 0.9630 |
-| Representative | 1.5 | 15 | 7 | 623 | 12.46% | 0.1194 | 1.3318 |
-
-The metrics are calculated on non-noise observations. The Silhouette Score uses a random subset of up to 2,000 non-noise observations, while Davies–Bouldin uses all non-noise observations.
-
-### 7.3 Representative Cluster Sizes
-
-For `eps=1.5` and `min_samples=15`:
-
-| Cluster | Number of observations |
-|---|---:|
-| C0 | 3,215 |
-| C1 | 762 |
-| C2 | 193 |
-| C3 | 105 |
-| C4 | 69 |
-| C5 | 17 |
-| C6 | 16 |
-| Noise | 623 |
-| **Total** | **5,000** |
-
-### 7.4 Interpretation
-
-- Smaller `eps` values tend to produce more fragmented clusters and more noise.
-- Increasing `eps` merges observations into larger clusters.
-- The baseline creates many clusters and classifies approximately half the sample as noise.
-- The representative configuration reduces the noise percentage and produces seven non-noise clusters, but one cluster contains most of the observations.
-
-The representative configuration is useful for documenting the fragmentation-versus-dominant-cluster trade-off. It is not a well-balanced density-based solution.
-
-## 8. Feature Expansion Experiments
-
-Two additional K-Means feature-expansion experiments were conducted to investigate whether additional booking attributes improve clustering.
-
-The baseline representation in both experiments was the original 11-feature representation with 32 encoded dimensions.
-
-### 8.1 Experiment V1: First Expanded Representation
-
-The first experiment used the following additional features.
-
-**Additional numerical features:**
-
-- `IsRepeatedGuest`
-- `PreviousCancellations`
-- `HasCompany`
-- `TotalGuests`
-- `HasWaitingList`
-- `HasParking`
-- `HasPrevBookingsNotCanceled`
-
-**Additional categorical features:**
-
-- `DistributionChannel`
+- `IsCanceled`
+- `ReservationStatus`
+- `ReservationStatusDate`
+- `ADR`
 - `AssignedRoomType`
+- `BookingChanges`
 
-The resulting representation had 52 encoded dimensions and 20 raw input features.
+In particular, cancellation and reservation-status information were excluded to avoid grouping bookings based on their final outcomes.
 
-At K=7, the results were:
+The selected features focus on booking characteristics and customer information rather than the final reservation outcome.
 
-| Metric | Baseline | Expanded V1 |
-|---|---:|---:|
-| Silhouette | 0.1780 | **0.2374** |
-| Davies–Bouldin | 1.5807 | **1.3264** |
+## 3. Data Preprocessing
 
-The expanded representation improved both internal metrics at K=7.
+The preprocessing procedure was implemented in:
 
-However, its cluster distribution was highly imbalanced:
+`Frontend/src/clustering/prepare_clustering_data.py`
 
-| Cluster | Number of rows |
-|---|---:|
-| C0 | 36,625 |
-| C1 | 1,227 |
-| C2 | 10,555 |
-| C3 | 2,777 |
-| C4 | 8,004 |
-| C5 | 3,939 |
-| C6 | 1,430 |
+The procedure includes:
 
-One cluster contains approximately 56.7% of all observations. Therefore, the improvement in internal metrics does not automatically make this representation more useful.
+1. Loading the H2 City Hotel dataset.
+2. Selecting the required clustering features.
+3. Creating `TotalNights`.
+4. Creating `HasCompany`.
+5. Preparing the numerical and categorical columns.
+6. Checking for missing values.
+7. Saving the prepared dataset and metadata.
 
-In addition, `AssignedRoomType` requires particular care because it may reflect a later operational decision. The expanded representation should not be treated as a leakage-safe prospective booking-time representation without further temporal validation.
+The final dataset contains 79,330 rows and 13 clustering features.
 
-### 8.2 Experiment V2: Revised Expanded Representation
+### 3.1 Feature Encoding and Scaling
 
-The second experiment used a different set of additional features.
+Numerical features were standardized using `StandardScaler`.
 
-**Additional numerical feature:**
+Categorical features were transformed using `OneHotEncoder`.
 
-- `PreviousCancellations`
+The resulting feature matrix contains **35 encoded dimensions**.
 
-**Additional categorical features:**
+This preprocessing allows the algorithms to work with numerical and categorical booking information together.
 
-- `DistributionChannel`
-- `IsRepeatedGuest`
-- `HasCompany`
+## 4. Experimental Methodology
 
-The revised expanded representation contained 15 raw input features and 41 encoded dimensions.
+Three clustering algorithms were investigated.
 
-The K-Means results were:
+The experiments include baseline configurations and additional parameter configurations to understand how each algorithm behaves.
 
-| K | Baseline Silhouette | Revised Silhouette | Baseline DB | Revised DB |
-|---:|---:|---:|---:|---:|
-| 2 | 0.1621 | 0.1369 | 2.1887 | 2.3332 |
-| 3 | 0.1643 | 0.1677 | 1.8577 | 1.9045 |
-| 4 | 0.1655 | 0.1689 | 1.7455 | 1.7263 |
-| 5 | 0.1632 | 0.1711 | 1.7815 | 1.7383 |
-| 6 | 0.1706 | 0.1618 | 1.7102 | 1.7110 |
-| 7 | 0.1780 | 0.1685 | 1.5807 | 1.6636 |
-| 8 | 0.1614 | 0.1747 | 1.6682 | 1.5704 |
+The following evaluation metrics were used:
 
-At K=7, the baseline performs better on both metrics. At K=8, the revised representation improves both metrics relative to the baseline.
+**Silhouette Score**
 
-However, the revised representation does not provide a consistent improvement across the tested K values.
+Measures how well-separated and compact the clusters are. Higher values generally indicate better-defined clusters.
 
-### 8.3 Feature Expansion Conclusion
+**Davies–Bouldin Index**
 
-The two expansion experiments demonstrate that adding features does not automatically improve clustering usefulness.
+Measures the similarity between clusters. Lower values generally indicate better separation.
 
-- V1 improves the internal metrics at K=7 but produces a highly imbalanced cluster distribution.
-- V2 produces mixed results and does not improve both metrics at K=7.
-- Additional encoded dimensions can change Euclidean distances and cluster structure.
-- Feature timing and meaning must also be considered, particularly for attributes that may be recorded after the initial booking.
+**Cluster Sizes**
 
-**Representation decision:** Retain the original 11-feature baseline as the preferred practical representation for the main K-Means solution. The expanded representations are documented as experimental alternatives rather than automatically replacing the baseline.
+Used to identify highly imbalanced results, very small clusters, and possible outliers.
 
-## 9. PCA Visualization
+**Execution Time**
 
-PCA was used to visualize the K-Means clustering in two dimensions.
+Recorded by the experiment scripts to compare computational cost.
 
-- Input: baseline 32-dimensional encoded representation.
-- Sample size: 10,000 observations.
-- Sampling: without replacement.
-- Random state: 42.
-- Number of components: 2.
+The random seed used in the main experiments is 42.
 
-Explained variance:
-
-| Component | Explained variance |
-|---|---:|
-| PC1 | 23.42% |
-| PC2 | 15.52% |
-| **Combined** | **38.94%** |
-
-The first two components retain 38.94% of the variance.
-
-The two-dimensional projection is useful for visual inspection, but it loses information from the original feature space. It cannot independently establish that the seven clusters are completely separated.
-
-Figure: `report/clustering_pca.png`
-
-## 10. Hierarchical Dendrogram
-
-A Ward-linkage dendrogram was generated using:
-
-- A 200-observation sample.
-- Euclidean distance.
-- Ward linkage.
-
-A cut distance of approximately **10.7022** produced exactly seven clusters in the sampled hierarchy.
-
-The dendrogram is an illustrative visualization of a small sample. It is not a hierarchical model fitted to all 64,557 observations and should not be treated as proof that the full dataset contains exactly seven hierarchical clusters.
-
-Figure: `report/clustering_dendrogram.png`
-
-## 11. Overall Model Selection
-
-### Preferred Practical Baseline: K-Means, K=7
-
-The original 11-feature K-Means representation with K=7 is retained as the preferred practical baseline because:
-
-1. It achieved the strongest Silhouette Score and lowest Davies–Bouldin Index among the tested baseline K values.
-2. All seven clusters are non-empty.
-3. Its cluster-size distribution is more balanced than the first expanded representation.
-4. It uses a relatively compact feature set.
-5. Agglomerative experiments showed that alternative linkage methods can produce highly imbalanced clusters.
-6. DBSCAN produced either substantial fragmentation and noise or a dominant cluster, depending on the parameters.
-7. The numerical and categorical profiles provide interpretable differences between the seven clusters.
-
-The first expanded representation achieved better internal metrics at K=7, but its severe cluster imbalance and the temporal concerns around some additional features make it less attractive as the main practical solution.
-
-**Qualification:** The baseline K=7 solution is the most defensible practical choice among the experiments documented here. Its Silhouette Score indicates modest separation, and further validation would be needed before treating the clusters as established business segments.
-
-## 12. Limitations and Reporting Cautions
-
-1. **Sample-based metrics:** K-Means internal metrics are evaluated on a 5,000-observation sample rather than the entire dataset.
-2. **Different fitting procedures:** K-Means is fitted on the full dataset, whereas Agglomerative and DBSCAN are fitted on a 5,000-observation sample.
-3. **DBSCAN noise exclusion:** DBSCAN metrics exclude observations labelled as noise.
-4. **DBSCAN Silhouette sample:** Its Silhouette Score is calculated on up to 2,000 non-noise observations, while Davies–Bouldin uses all non-noise observations.
-5. **Cluster imbalance:** Some Agglomerative and DBSCAN configurations produce very small clusters or one dominant cluster.
-6. **PCA information loss:** The first two PCA components retain 38.94% of the variance.
-7. **Dendrogram sample size:** The Ward dendrogram represents only 200 observations.
-8. **Feature expansion:** Better internal metrics do not necessarily imply better cluster balance or business usefulness.
-9. **Interpretation:** Cluster labels and descriptions should be treated as summaries of observed patterns, not causal explanations or externally validated customer segments.
-10. **Temporal validity:** Features should be checked against the intended prediction or segmentation time. Attributes recorded after booking creation may not be suitable for prospective booking-time segmentation.
-
-## 13. Clustering Leakage Audit
-
-This section covers the clustering contribution only. The team's regression and classification leakage audits must be documented separately.
-
-### Analysis Target and Outcome Separation
-
-- Clustering is treated as an unsupervised analysis of booking attributes.
-- No supervised target labels were used to optimize the clustering configurations.
-- The selected baseline representation uses booking and stay characteristics rather than a supervised prediction target.
-
-### Feature Timing and Meaning
-
-- `LeadTime`, `TotalNights`, `Adults`, and `Children` describe booking timing and party or stay characteristics.
-- `MarketSegment`, `DepositType`, `CustomerType`, `Meal`, and `ReservedRoomType` describe booking or requested-product characteristics.
-- `AssignedRoomType` was excluded from the baseline because it may represent a later operational decision. It was used only in the first expanded experiment and requires temporal validation.
-- `ADR` and `TotalOfSpecialRequests` are retained as recorded booking attributes. A strictly prospective segmentation should verify that these values are available at the intended analysis time.
-- High-cardinality features such as `Agent` and `Country` were excluded from the baseline to avoid category dominance and reduce interpretability problems.
-- `TotalNights` represents the combined stay duration rather than including both weekend and weekday night counts as separate overlapping features.
-
-### Separation of Tuning and Evaluation
-
-- K-Means K selection and Agglomerative/DBSCAN parameter searches use unsupervised internal metrics and cluster-structure diagnostics.
-- No supervised target labels were used to select the configurations.
-- Metric limitations and sampling differences are documented in this report.
-
-**Scope limitation:** This is the clustering contribution to the team's leakage audit. It does not replace the regression and classification leakage analyses or the integrated team-level audit.
-
-## 14. Final Evidence Checklist
-
-- [x] Use the current `data/cleaned/base_train.csv` dataset.
-- [x] Document the 11-feature baseline representation and preprocessing.
-- [x] Run K-Means experiments for K=2–8.
-- [x] Run Agglomerative experiments using Ward, Complete, and Average linkage.
-- [x] Run DBSCAN baseline, initial parameter search, and refined parameter search.
-- [x] Calculate Silhouette and Davies–Bouldin metrics.
-- [x] Generate the PCA visualization.
-- [x] Generate the Ward dendrogram.
-- [x] Run two feature-expansion experiments.
-- [x] Document cluster imbalance and metric limitations.
-- [x] Generate current-data numerical and categorical profiles for the seven baseline K-Means clusters.
-- [ ] Review the official milestone instructions against the final deliverables.
-- [ ] Verify all report figure and output paths before submission.
-
-### Cluster Profile Evidence Files
-
-The following files were generated from the current unweighted dataset:
-
-- `report/clustering_results/kmeans_k7_cluster_sizes.csv`
-- `report/clustering_results/kmeans_k7_numerical_profiles.csv`
-- `report/clustering_results/kmeans_k7_categorical_profiles.csv`
+An important distinction is that the main K-Means experiment fits models on the full dataset and evaluates metrics on a fixed 5,000-row sample. The Agglomerative and DBSCAN experiments operate on a 5,000-row sample. Therefore, their numerical scores should not be interpreted as a perfectly controlled comparison across algorithms.
 
 ---
 
-**Evidence status:** Numerical results in this report are based on the unweighted `base_train.csv` experiments and their recorded terminal outputs. Earlier weighted-dataset results have not been reused as current results.
+## 5. K-Means Clustering
+
+The K-Means implementation is located in:
+
+`Frontend/src/clustering/kmeans_baseline.py`
+
+K-Means was applied to the complete prepared dataset containing 79,330 records.
+
+The experiment tested cluster counts from K=2 to K=8.
+
+The model used:
+
+- Random state: 42
+- Number of initializations: 10
+- Numerical scaling: StandardScaler
+- Categorical encoding: OneHotEncoder
+
+Evaluation metrics were calculated on a fixed random sample of 5,000 observations.
+
+### 5.1 K-Means Results
+
+| K | Silhouette Score | Davies–Bouldin Index |
+|---|---:|---:|
+| 2 | 0.4823 | 1.4886 |
+| 3 | 0.1424 | 2.0024 |
+| 4 | 0.1657 | 1.7266 |
+| 5 | 0.1694 | 1.6467 |
+| 6 | 0.1874 | 1.4298 |
+| 7 | 0.1891 | 1.2779 |
+| 8 | 0.1959 | 1.2973 |
+
+### 5.2 Selecting K=6
+
+Although K=2 achieved the highest Silhouette Score, its cluster distribution was highly imbalanced:
+
+- Cluster 1: 4,589 observations.
+- Cluster 2: 74,741 observations.
+
+This means that most observations were assigned to one cluster.
+
+K=7 and K=8 produced slightly higher Silhouette Scores than K=6, but their results included a very small cluster containing only 70 observations.
+
+K=6 was selected as a practical compromise between cluster separation and cluster-size distribution.
+
+Its cluster sizes on the full dataset were:
+
+| Cluster | Observations | Percentage |
+|---|---:|---:|
+| 0 | 12,847 | 16.19% |
+| 1 | 24,578 | 30.98% |
+| 2 | 2,039 | 2.57% |
+| 3 | 2,546 | 3.21% |
+| 4 | 5,050 | 6.37% |
+| 5 | 32,270 | 40.68% |
+| **Total** | **79,330** | **100%** |
+
+K=6 is therefore the selected configuration for cluster profiling and visualization. It is a practical choice rather than the numerical winner under every evaluation metric.
+
+---
+
+## 6. Agglomerative Clustering
+
+The implementation is located in:
+
+`Frontend/src/clustering/agglomerative_experiments.py`
+
+Agglomerative Clustering was evaluated using a sample of 5,000 observations.
+
+The experiments included:
+
+- Ward linkage
+- Complete linkage
+- Average linkage
+
+The number of clusters was varied from K=5 to K=9 for the linkage experiments.
+
+A Ward K=2 baseline was also evaluated.
+
+### 6.1 Baseline Result
+
+| Configuration | Silhouette Score | Davies–Bouldin Index |
+|---|---:|---:|
+| Ward, K=2 | 0.5410 | 0.9386 |
+
+The baseline produced two highly imbalanced clusters, containing 4,866 and 134 observations.
+
+### 6.2 Linkage Comparison
+
+| Linkage | K | Silhouette | Davies–Bouldin |
+|---|---:|---:|---:|
+| Ward | 5 | 0.1796 | 1.4946 |
+| Ward | 6 | 0.1983 | 1.4000 |
+| Ward | 7 | 0.1533 | 1.4958 |
+| Ward | 8 | 0.1610 | 1.3960 |
+| Ward | 9 | 0.1414 | 1.5250 |
+| Complete | 5 | 0.4738 | 0.6527 |
+| Complete | 6 | 0.4884 | 0.7266 |
+| Complete | 7 | 0.4492 | 0.7394 |
+| Complete | 8 | 0.4211 | 0.7429 |
+| Complete | 9 | 0.4039 | 0.8773 |
+| Average | 5 | 0.5077 | 0.3913 |
+| Average | 6 | 0.5081 | 0.5856 |
+| Average | 7 | 0.4779 | 0.6122 |
+| Average | 8 | 0.4516 | 0.6826 |
+| Average | 9 | 0.4513 | 0.6026 |
+
+### 6.3 Interpretation
+
+Average and Complete linkage achieved relatively high Silhouette Scores and low Davies–Bouldin values.
+
+However, these results came with severe cluster imbalance:
+
+- Complete linkage produced clusters as small as 2 observations.
+- Average linkage produced singleton clusters containing only 1 observation.
+
+Ward linkage produced more substantial cluster sizes. Its K=6 configuration had a Silhouette Score of 0.1983 and Davies–Bouldin Index of 1.4000.
+
+These results demonstrate that evaluation metrics must be considered alongside cluster sizes. A high metric score does not automatically indicate a useful clustering solution.
+
+---
+
+## 7. DBSCAN Clustering
+
+The implementation is located in:
+
+`Frontend/src/clustering/dbscan_experiments.py`
+
+DBSCAN was evaluated on a sample of 5,000 observations.
+
+The experiments investigated different values of:
+
+- `eps`
+- `min_samples`
+
+The Euclidean distance metric was used.
+
+The experiments first explored a broad range of epsilon values and then tested a narrower range around the selected region.
+
+### 7.1 Baseline Configuration
+
+The baseline configuration was:
+
+- `eps = 0.5`
+- `min_samples = 5`
+
+The baseline produced:
+
+| Metric | Result |
+|---|---:|
+| Number of clusters | 183 |
+| Noise observations | 1,940 |
+| Noise percentage | 38.80% |
+| Silhouette Score | 0.3742 |
+| Davies–Bouldin Index | 0.9420 |
+
+The large number of clusters and high noise percentage indicate that this configuration fragmented the observations considerably.
+
+### 7.2 Parameter Exploration
+
+The initial experiment explored epsilon values from 0.8 to 2.5 and `min_samples` values of 5, 10, and 15.
+
+A refined experiment tested epsilon values from 1.30 to 1.70 in increments of 0.05, with `min_samples` values of 10, 15, and 20.
+
+The highest Silhouette Score in the reported search was:
+
+| Parameter | Value |
+|---|---:|
+| Epsilon | 0.8 |
+| Minimum samples | 15 |
+| Number of clusters | 44 |
+| Noise percentage | 37.96% |
+| Silhouette Score | 0.3756 |
+| Davies–Bouldin Index | 0.9970 |
+
+Although this configuration achieved the highest reported Silhouette Score, it still classified a substantial portion of observations as noise.
+
+### 7.3 Representative Configuration
+
+A representative configuration was also examined:
+
+- `eps = 1.5`
+- `min_samples = 15`
+
+Its results were:
+
+| Metric | Result |
+|---|---:|
+| Number of clusters | 10 |
+| Noise observations | 588 |
+| Noise percentage | 11.76% |
+| Non-noise observations | 4,412 |
+
+This configuration illustrates the trade-off between identifying smaller groups and reducing the number of observations classified as noise.
+
+As epsilon increases, more observations can become connected to existing clusters, generally reducing noise and potentially merging groups.
+
+For DBSCAN evaluation, noise observations were excluded from the clustering metrics. Silhouette Score was calculated using up to 2,000 non-noise observations, while Davies–Bouldin Index was calculated using the non-noise observations.
+
+---
+
+## 8. Feature Selection Experiment
+
+An additional experiment compared a full 13-feature representation with a reduced 10-feature representation.
+
+The purpose was to investigate how feature selection affects clustering quality and cluster balance.
+
+The comparison was performed using a shared sample of 5,000 observations.
+
+### 8.1 Results
+
+**Full 13-feature representation**
+
+| K | Silhouette | Davies–Bouldin |
+|---|---:|---:|
+| 2 | 0.4933 | 1.4679 |
+| 3 | 0.1475 | 1.9757 |
+| 4 | 0.1623 | 1.5988 |
+| 5 | 0.1710 | 1.5980 |
+| 6 | 0.1895 | 1.4289 |
+| 7 | 0.1924 | 1.4320 |
+| 8 | 0.2032 | 1.3784 |
+
+**Reduced 10-feature representation**
+
+| K | Silhouette | Davies–Bouldin |
+|---|---:|---:|
+| 2 | 0.1711 | 2.2236 |
+| 3 | 0.1695 | 1.8169 |
+| 4 | 0.1819 | 1.6578 |
+| 5 | 0.1932 | 1.6105 |
+| 6 | 0.1971 | 1.5168 |
+| 7 | 0.1810 | 1.6399 |
+| 8 | 0.1738 | 1.5987 |
+
+### 8.2 Interpretation
+
+The results show that the effect of feature selection depends on the number of clusters and the evaluation metric.
+
+For K=6, the reduced representation achieved a slightly higher Silhouette Score than the full representation:
+
+- Full: 0.1895
+- Reduced: 0.1971
+
+However, the full representation achieved a lower Davies–Bouldin Index:
+
+- Full: 1.4289
+- Reduced: 1.5168
+
+The full representation also achieved its best Silhouette Score at K=8, while the reduced representation achieved its best Silhouette Score at K=6.
+
+Therefore, reducing the number of features did not consistently improve clustering quality. The results illustrate the trade-off between feature representation, cluster separation, and cluster compactness.
+
+This experiment is separate from the primary full-dataset K-Means experiment. Its scores should be interpreted within the shared-sample experiment rather than directly compared with the primary results.
+
+---
+
+## 9. Cluster Visualization
+
+Two visualizations were generated using:
+
+`Frontend/src/clustering/generate_visualizations.py`
+
+### 9.1 PCA Visualization
+
+Principal Component Analysis (PCA) was used to reduce the encoded feature space to two dimensions for visualization.
+
+The explained variance was:
+
+| Component | Explained Variance |
+|---|---:|
+| PC1 | 17.68% |
+| PC2 | 15.12% |
+| **Total** | **32.80%** |
+
+The two-dimensional representation captures 32.80% of the total variance.
+
+The PCA visualization provides a simplified view of the K-Means K=6 clustering result. Because some information is lost during dimensionality reduction, the displayed separation may not fully represent the structure in the original 35-dimensional feature space.
+
+Generated file:
+
+`report/clustering_pca.png`
+
+### 9.2 Hierarchical Dendrogram
+
+A dendrogram was generated to illustrate the hierarchical relationships between observations.
+
+To keep the visualization computationally manageable, a sample of 200 observations was used.
+
+The dendrogram was cut at a distance of approximately 14.8075, producing six clusters in the displayed sample.
+
+Generated file:
+
+`report/clustering_dendrogram.png`
+
+The dendrogram is an illustrative sample-based visualization, not a representation of a complete hierarchical clustering model fitted to all 79,330 observations.
+
+---
+
+## 10. Cluster Interpretation
+
+The selected K-Means K=6 model was used to generate numerical and categorical cluster profiles.
+
+The profiles are descriptive summaries of the groups rather than definitive customer personas.
+
+### Cluster 0 – Long Lead-Time Group Bookings
+
+- 12,847 observations (16.19%).
+- Average lead time: approximately 297 days.
+- Median lead time: 290 days.
+- Groups account for approximately 54.83% of this cluster's market-segment distribution.
+- Non-refundable deposits account for approximately 61.80%.
+
+This cluster is characterized by bookings made far in advance and a strong representation of group bookings.
+
+### Cluster 1 – Online Travel Agency Bookings
+
+- 24,578 observations (30.98%).
+- Average lead time: approximately 84 days.
+- Average stay: approximately 3.54 nights.
+- Online Travel Agencies account for approximately 87.37% of the market-segment distribution.
+- No-deposit bookings account for approximately 99.96%.
+
+This is a large group of bookings primarily associated with online travel agencies.
+
+### Cluster 2 – Repeated Guests and Short Lead Times
+
+- 2,039 observations (2.57%).
+- Average lead time: approximately 37 days.
+- Median lead time: 4 days.
+- All observations in this cluster are repeated guests.
+- Corporate bookings account for approximately 44.78%.
+- The average previous-cancellation feature value is approximately 0.81.
+
+This relatively small cluster contains repeated guests, many with short lead times and a noticeable corporate-booking presence.
+
+### Cluster 3 – Company-Associated Bookings
+
+- 2,546 observations (3.21%).
+- Average lead time: approximately 43 days.
+- Median lead time: 16 days.
+- All observations have `HasCompany = 1`.
+- Corporate bookings account for approximately 67.60%.
+
+This cluster is distinguished by company-associated bookings and a strong corporate market-segment presence.
+
+### Cluster 4 – Online Travel Agency Bookings with Longer Stays
+
+- 5,050 observations (6.37%).
+- Average stay: approximately 3.36 nights.
+- Online Travel Agencies account for approximately 78.73%.
+- Breakfast-inclusive bookings account for approximately 89.64%.
+
+This cluster is strongly associated with online travel agencies and relatively longer stays.
+
+### Cluster 5 – Large Mixed Market-Segment Group
+
+- 32,270 observations (40.68%).
+- Average lead time: approximately 68 days.
+- Average stay: approximately 2.78 nights.
+- Online Travel Agencies account for approximately 38.02%.
+- No-deposit bookings account for approximately 86.06%.
+
+This is the largest cluster and contains a more mixed market-segment distribution than Cluster 1.
+
+### Overall Interpretation
+
+The six clusters show differences in booking lead time, stay duration, customer characteristics, deposit type, and market segment.
+
+Some clusters are relatively large, while Clusters 2 and 3 are small groups with more distinctive characteristics.
+
+These patterns can help describe different booking behaviors, but further analysis would be required before using them for business decisions.
+
+---
+
+## 11. Results Comparison
+
+The experiments show that each algorithm has different strengths and limitations.
+
+**K-Means**
+
+- Efficiently fitted the full dataset.
+- Provides a practical six-cluster solution.
+- Produces cluster profiles that are useful for interpretation.
+- Requires selecting the number of clusters in advance.
+
+**Agglomerative Clustering**
+
+- Provides different hierarchical grouping behaviors depending on the linkage method.
+- Complete and Average linkage achieved strong metric values.
+- These methods also produced extremely small clusters, demonstrating that metric scores alone are insufficient.
+
+**DBSCAN**
+
+- Does not require specifying the number of clusters in advance.
+- Can identify noise and dense groups.
+- Its results are sensitive to epsilon and minimum-sample parameters.
+- Different configurations produce trade-offs between fragmentation and noise.
+
+The algorithms were not all fitted on the same number of observations, so their scores should not be treated as a strictly controlled head-to-head ranking.
+
+Overall, K-Means K=6 was selected as the main clustering solution because it was fitted on the full dataset and produced interpretable groups with a practical cluster-size distribution.
+
+## 12. Reproducibility and Output Files
+
+The clustering scripts and generated outputs are organized in the project repository.
+
+### Scripts
+
+- `Frontend/src/clustering/prepare_clustering_data.py`
+- `Frontend/src/clustering/kmeans_baseline.py`
+- `Frontend/src/clustering/agglomerative_experiments.py`
+- `Frontend/src/clustering/dbscan_experiments.py`
+- `Frontend/src/clustering/generate_visualizations.py`
+- `Frontend/src/clustering/generate_cluster_profiles.py`
+- `Frontend/src/clustering/kmeans_feature_expansion.py`
+
+### Prepared Data
+
+- `data/cleaned/clustering_data.csv`
+- `data/cleaned/clustering_data_metadata.json`
+
+### Experiment Results
+
+- `report/clustering_results/kmeans_results.csv`
+- `report/clustering_results/kmeans_cluster_sizes_by_k.csv`
+- `report/clustering_results/agglomerative_results.csv`
+- `report/clustering_results/dbscan_results.csv`
+- `report/clustering_results/feature_selection_comparison.csv`
+- `report/clustering_results/kmeans_k6_cluster_sizes.csv`
+- `report/clustering_results/kmeans_k6_numerical_profiles.csv`
+- `report/clustering_results/kmeans_k6_categorical_profiles.csv`
+
+### Visualizations
+
+- `report/clustering_pca.png`
+- `report/clustering_dendrogram.png`
+
+The experiments use a fixed random seed of 42 where sampling and model initialization require reproducibility.
+
+The output CSV files preserve the detailed experimental results, including execution times recorded by the scripts.
+
+---
+
+## 13. Conclusion
+
+This work applied three unsupervised learning algorithms to the H2 City Hotel booking dataset.
+
+The data preparation process retained all 79,330 observations and selected 13 clustering features. Numerical scaling and categorical encoding produced a 35-dimensional representation for clustering.
+
+K-Means, Agglomerative Clustering, and DBSCAN were investigated using different configurations.
+
+The experiments demonstrated that the highest Silhouette Score or lowest Davies–Bouldin Index does not necessarily produce the most useful clustering solution. Cluster balance, noise, and interpretability must also be considered.
+
+K-Means with six clusters was selected as the primary solution because it provided a practical balance between cluster distribution and interpretability while being fitted on the complete dataset.
+
+Finally, PCA visualization, a sample-based dendrogram, and cluster profiles were generated to support the interpretation of the clustering results.
+

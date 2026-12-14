@@ -2,38 +2,39 @@
 from pathlib import Path
 
 import pandas as pd
+
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.cluster import KMeans
+
 from scipy.sparse import hstack
 
 
-# --------------------------------------------------
 # 1. Configuration
-# --------------------------------------------------
-
 RANDOM_STATE = 42
-N_CLUSTERS = 7
+N_CLUSTERS = 6
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA_PATH = ROOT / "data" / "cleaned" / "base_train.csv"
+
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
 OUTPUT_DIR = ROOT / "report" / "clustering_results"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# --------------------------------------------------
 # 2. Load dataset
-# --------------------------------------------------
-
 df = pd.read_csv(DATA_PATH)
+
+print("Dataset shape:", df.shape)
 
 num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
 
 cat_cols = [
@@ -44,11 +45,14 @@ cat_cols = [
     "ReservedRoomType",
 ]
 
-# Use the same baseline features and preprocessing
+
+# 3. Preprocess the same 13 features
 X_num = df[num_cols].copy()
 X_cat = df[cat_cols].copy()
 
+X_num = X_num.apply(pd.to_numeric, errors="coerce")
 X_num = X_num.fillna(X_num.median())
+
 X_cat = X_cat.fillna("Unknown").astype(str)
 
 scaler = StandardScaler()
@@ -61,13 +65,15 @@ encoder = OneHotEncoder(
 
 X_cat_encoded = encoder.fit_transform(X_cat)
 
-X = hstack([X_num_scaled, X_cat_encoded]).tocsr()
+X = hstack([
+    X_num_scaled,
+    X_cat_encoded
+]).tocsr()
+
+print("Encoded feature matrix:", X.shape)
 
 
-# --------------------------------------------------
-# 3. Fit the selected K-Means model
-# --------------------------------------------------
-
+# 4. Fit K-Means with K=6
 kmeans = KMeans(
     n_clusters=N_CLUSTERS,
     random_state=RANDOM_STATE,
@@ -77,10 +83,7 @@ kmeans = KMeans(
 df["Cluster"] = kmeans.fit_predict(X)
 
 
-# --------------------------------------------------
-# 4. Cluster sizes
-# --------------------------------------------------
-
+# 5. Cluster sizes
 cluster_sizes = (
     df["Cluster"]
     .value_counts()
@@ -94,14 +97,11 @@ cluster_sizes["Percentage"] = (
 ).round(2)
 
 cluster_sizes.to_csv(
-    OUTPUT_DIR / "kmeans_k7_cluster_sizes.csv"
+    OUTPUT_DIR / "kmeans_k6_cluster_sizes.csv"
 )
 
 
-# --------------------------------------------------
-# 5. Numerical profiles
-# --------------------------------------------------
-
+# 6. Numerical profiles
 numerical_profiles = (
     df.groupby("Cluster")[num_cols]
     .agg(["mean", "median"])
@@ -109,14 +109,11 @@ numerical_profiles = (
 )
 
 numerical_profiles.to_csv(
-    OUTPUT_DIR / "kmeans_k7_numerical_profiles.csv"
+    OUTPUT_DIR / "kmeans_k6_numerical_profiles.csv"
 )
 
 
-# --------------------------------------------------
-# 6. Categorical profiles
-# --------------------------------------------------
-
+# 7. Categorical profiles
 categorical_results = []
 
 for cluster_id in sorted(df["Cluster"].unique()):
@@ -130,34 +127,29 @@ for cluster_id in sorted(df["Cluster"].unique()):
             .value_counts(normalize=True) * 100
         )
 
-        top_category = percentages.index[0]
-
         categorical_results.append({
             "Cluster": cluster_id,
             "Feature": column,
-            "TopCategory": top_category,
+            "TopCategory": percentages.index[0],
             "Percentage": round(percentages.iloc[0], 2)
         })
 
 categorical_profiles = pd.DataFrame(categorical_results)
 
 categorical_profiles.to_csv(
-    OUTPUT_DIR / "kmeans_k7_categorical_profiles.csv",
+    OUTPUT_DIR / "kmeans_k6_categorical_profiles.csv",
     index=False
 )
 
 
-# --------------------------------------------------
-# 7. Print results
-# --------------------------------------------------
-
-print("\nCLUSTER SIZES")
+# 8. Print results
+print("\n========== CLUSTER SIZES ==========")
 print(cluster_sizes)
 
-print("\nNUMERICAL PROFILES")
+print("\n========== NUMERICAL PROFILES ==========")
 print(numerical_profiles)
 
-print("\nCATEGORICAL PROFILES")
+print("\n========== CATEGORICAL PROFILES ==========")
 print(categorical_profiles)
 
 print("\nAll cluster profile files saved successfully.")
