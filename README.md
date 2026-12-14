@@ -9,7 +9,7 @@ The project includes classification and clustering contributions.
 - Classification: booking cancellation prediction (`IsCanceled`).
 - Clustering: unsupervised customer/booking segmentation using the H2 City Hotel dataset.
 
-## Classification (IsCanceled) â€” Toqa Yehia & Sama
+## Classification (IsCanceled) - Toqa Yehia & Sama
 
 **Prediction point:** when the booking is first entered in the hotel system.
 
@@ -58,7 +58,7 @@ Saved model: `artifacts/classification/` (regenerate using `final`).
 
 ---
 
-## Clustering â€” K-Means, Agglomerative Clustering, and DBSCAN
+## Clustering - K-Means, Agglomerative Clustering, and DBSCAN
 
 ### 1. Dataset and preprocessing
 
@@ -97,7 +97,7 @@ The experiments include baseline configurations and parameter-search experiments
 The experiments use:
 
 - Silhouette Score.
-- Daviesâ€“Bouldin Index.
+- Davies-Bouldin Index.
 - Cluster-size distributions.
 - Training time.
 
@@ -118,7 +118,7 @@ A separate experiment compares:
 
 The reduced representation removes `PreviousCancellations`, `IsRepeatedGuest`, and `HasCompany`.
 
-Both representations use the same 5,000-row sample and random seed. The experiment compares Silhouette Score, Daviesâ€“Bouldin Index, training time, and cluster sizes.
+Both representations use the same 5,000-row sample and random seed. The experiment compares Silhouette Score, Davies-Bouldin Index, training time, and cluster sizes.
 
 The full feature representation was retained for the main K-Means model because the reduced representation did not consistently outperform it across the evaluation criteria.
 
@@ -186,9 +186,9 @@ The experiments use fixed random seeds where applicable to support reproducibili
 
 ## Project structure
 
-- `Frontend/src/classification/` â€” classification implementation.
-- `Frontend/src/clustering/` â€” clustering implementation.
-- `data/cleaned/` â€” prepared datasets and metadata.
-- `report/` â€” project reports and visualizations.
-- `report/clustering_results/` â€” clustering evaluation results.
-- `tests/` â€” project tests.
+- `Frontend/src/classification/` - classification implementation.
+- `Frontend/src/clustering/` - clustering implementation.
+- `data/cleaned/` - prepared datasets and metadata.
+- `report/` - project reports and visualizations.
+- `report/clustering_results/` - clustering evaluation results.
+- `tests/` - project tests.
