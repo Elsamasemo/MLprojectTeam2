@@ -18,6 +18,8 @@ Three clustering algorithms were implemented and evaluated:
 
 The experiments compare different configurations using Silhouette Score, Davies–Bouldin Index, cluster sizes, and execution time. The resulting clusters are also examined to understand their characteristics.
 
+The main objective is not simply to maximize evaluation scores, but to identify useful clustering solutions while considering cluster balance, noise, computational cost, and interpretability.
+
 ## 2. Dataset Description
 
 The clustering experiments use the **H2 City Hotel dataset**.
@@ -66,9 +68,7 @@ And five categorical features:
 
 ### 2.2 Excluded Features and Data Leakage Prevention
 
-Some columns were excluded because they are not appropriate for the intended clustering analysis.
-
-These include:
+The following columns were excluded from the clustering feature set:
 
 - `IsCanceled`
 - `ReservationStatus`
@@ -77,9 +77,11 @@ These include:
 - `AssignedRoomType`
 - `BookingChanges`
 
-In particular, cancellation and reservation-status information were excluded to avoid grouping bookings based on their final outcomes.
+Cancellation and reservation-status information were excluded to avoid grouping bookings based on their final outcomes.
 
 The selected features focus on booking characteristics and customer information rather than the final reservation outcome.
+
+`PreviousCancellations` was retained as historical booking behavior. It is different from the cancellation outcome of the current booking.
 
 ## 3. Data Preprocessing
 
@@ -105,17 +107,17 @@ Numerical features were standardized using `StandardScaler`.
 
 Categorical features were transformed using `OneHotEncoder`.
 
-The resulting feature matrix contains **35 encoded dimensions**.
+The resulting main feature matrix contains **35 encoded dimensions**.
 
 This preprocessing allows the algorithms to work with numerical and categorical booking information together.
 
+The additional `RowID` column is used for row identification and is not included as a clustering feature.
+
 ## 4. Experimental Methodology
 
-Three clustering algorithms were investigated.
+Three clustering algorithms were investigated using baseline configurations and additional parameter experiments.
 
-The experiments include baseline configurations and additional parameter configurations to understand how each algorithm behaves.
-
-The following evaluation metrics were used:
+The following evaluation criteria were used:
 
 **Silhouette Score**
 
@@ -133,9 +135,20 @@ Used to identify highly imbalanced results, very small clusters, and possible ou
 
 Recorded by the experiment scripts to compare computational cost.
 
-The random seed used in the main experiments is 42.
+The random seed used in the experiments is 42 where applicable.
 
-An important distinction is that the main K-Means experiment fits models on the full dataset and evaluates metrics on a fixed 5,000-row sample. The Agglomerative and DBSCAN experiments operate on a 5,000-row sample. Therefore, their numerical scores should not be interpreted as a perfectly controlled comparison across algorithms.
+### 4.1 Experimental Scope
+
+The experiments use different fitting scopes because of their computational requirements:
+
+- K-Means is fitted on the full prepared dataset of 79,330 observations. Its evaluation metrics are calculated on a fixed sample of 5,000 observations.
+- Agglomerative Clustering is fitted and evaluated on a fixed sample of 5,000 observations.
+- DBSCAN is fitted and evaluated on a fixed sample of 5,000 observations.
+- The feature-selection comparison fits and evaluates K-Means on the same 5,000-row sample for both feature representations.
+
+Therefore, scores from the different algorithms should not be interpreted as a perfectly controlled head-to-head comparison.
+
+The detailed experiment CSV files preserve the configurations, evaluation results, cluster sizes, and recorded execution times.
 
 ---
 
@@ -245,7 +258,7 @@ The baseline produced two highly imbalanced clusters, containing 4,866 and 134 o
 | Average | 8 | 0.4516 | 0.6826 |
 | Average | 9 | 0.4513 | 0.6026 |
 
-### 6.3 Interpretation
+### 6.3 Interpretation and Configuration Selection
 
 Average and Complete linkage achieved relatively high Silhouette Scores and low Davies–Bouldin values.
 
@@ -256,7 +269,13 @@ However, these results came with severe cluster imbalance:
 
 Ward linkage produced more substantial cluster sizes. Its K=6 configuration had a Silhouette Score of 0.1983 and Davies–Bouldin Index of 1.4000.
 
-These results demonstrate that evaluation metrics must be considered alongside cluster sizes. A high metric score does not automatically indicate a useful clustering solution.
+Ward K=6 was selected as a practical multi-cluster candidate because it avoids the extremely small clusters produced by the other linkage methods in this experiment.
+
+This selection prioritizes cluster usefulness and size distribution rather than selecting a configuration solely from its metric scores.
+
+Training times for all configurations are recorded in:
+
+`report/clustering_results/agglomerative_results.csv`
 
 ---
 
@@ -315,9 +334,9 @@ The highest Silhouette Score in the reported search was:
 
 Although this configuration achieved the highest reported Silhouette Score, it still classified a substantial portion of observations as noise.
 
-### 7.3 Representative Configuration
+### 7.3 Selected Representative Configuration
 
-A representative configuration was also examined:
+The selected representative configuration was:
 
 - `eps = 1.5`
 - `min_samples = 15`
@@ -330,12 +349,25 @@ Its results were:
 | Noise observations | 588 |
 | Noise percentage | 11.76% |
 | Non-noise observations | 4,412 |
+| Silhouette Score | 0.1779 |
+| Davies–Bouldin Index | 1.1450 |
+| Training time | Approximately 0.0533 seconds |
 
-This configuration illustrates the trade-off between identifying smaller groups and reducing the number of observations classified as noise.
+This configuration was selected as a compromise between cluster formation and the percentage of observations classified as noise.
+
+The highest Silhouette Score configuration was not selected because its noise percentage was substantially higher and it produced 44 clusters.
 
 As epsilon increases, more observations can become connected to existing clusters, generally reducing noise and potentially merging groups.
 
-For DBSCAN evaluation, noise observations were excluded from the clustering metrics. Silhouette Score was calculated using up to 2,000 non-noise observations, while Davies–Bouldin Index was calculated using the non-noise observations.
+### 7.4 DBSCAN Evaluation
+
+For DBSCAN evaluation, noise observations were excluded from the clustering metrics.
+
+Silhouette Score was calculated using up to 2,000 non-noise observations, while Davies–Bouldin Index was calculated using the non-noise observations.
+
+The detailed results of the baseline and parameter experiments are saved in:
+
+`report/clustering_results/dbscan_results.csv`
 
 ---
 
@@ -345,9 +377,38 @@ An additional experiment compared a full 13-feature representation with a reduce
 
 The purpose was to investigate how feature selection affects clustering quality and cluster balance.
 
-The comparison was performed using a shared sample of 5,000 observations.
+The comparison was performed using a shared sample of 5,000 observations and random seed 42.
 
-### 8.1 Results
+### 8.1 Compared Feature Sets
+
+**Full representation:**
+
+- 8 numerical features.
+- 5 categorical features.
+- 13 original features in total.
+
+**Reduced representation:**
+
+- 5 numerical features.
+- 5 categorical features.
+- 10 original features in total.
+
+The reduced representation removes:
+
+- `PreviousCancellations`
+- `IsRepeatedGuest`
+- `HasCompany`
+
+The encoders were fitted separately on the shared 5,000-row sample for this experiment.
+
+As a result:
+
+- The full representation produced 32 encoded dimensions.
+- The reduced representation produced 29 encoded dimensions.
+
+These dimensions differ from the 35-dimensional main pipeline because the encoders in this separate experiment were fitted on the sample rather than the full prepared dataset.
+
+### 8.2 Results
 
 **Full 13-feature representation**
 
@@ -373,7 +434,7 @@ The comparison was performed using a shared sample of 5,000 observations.
 | 7 | 0.1810 | 1.6399 |
 | 8 | 0.1738 | 1.5987 |
 
-### 8.2 Interpretation
+### 8.3 Interpretation
 
 The results show that the effect of feature selection depends on the number of clusters and the evaluation metric.
 
@@ -389,9 +450,15 @@ However, the full representation achieved a lower Davies–Bouldin Index:
 
 The full representation also achieved its best Silhouette Score at K=8, while the reduced representation achieved its best Silhouette Score at K=6.
 
-Therefore, reducing the number of features did not consistently improve clustering quality. The results illustrate the trade-off between feature representation, cluster separation, and cluster compactness.
+Therefore, reducing the number of features did not consistently improve clustering quality.
+
+The full 13-feature representation was retained for the main K-Means pipeline because it preserves the additional booking and customer information and was not consistently outperformed by the reduced representation.
 
 This experiment is separate from the primary full-dataset K-Means experiment. Its scores should be interpreted within the shared-sample experiment rather than directly compared with the primary results.
+
+The detailed comparison is saved in:
+
+`report/clustering_results/feature_selection_comparison.csv`
 
 ---
 
@@ -415,7 +482,9 @@ The explained variance was:
 
 The two-dimensional representation captures 32.80% of the total variance.
 
-The PCA visualization provides a simplified view of the K-Means K=6 clustering result. Because some information is lost during dimensionality reduction, the displayed separation may not fully represent the structure in the original 35-dimensional feature space.
+The PCA visualization provides a simplified view of the K-Means K=6 clustering result.
+
+Because some information is lost during dimensionality reduction, the displayed separation may not fully represent the structure in the original 35-dimensional feature space.
 
 Generated file:
 
@@ -529,6 +598,7 @@ The experiments show that each algorithm has different strengths and limitations
 - Provides different hierarchical grouping behaviors depending on the linkage method.
 - Complete and Average linkage achieved strong metric values.
 - These methods also produced extremely small clusters, demonstrating that metric scores alone are insufficient.
+- Ward K=6 was selected as a more practical multi-cluster candidate.
 
 **DBSCAN**
 
@@ -540,6 +610,8 @@ The experiments show that each algorithm has different strengths and limitations
 The algorithms were not all fitted on the same number of observations, so their scores should not be treated as a strictly controlled head-to-head ranking.
 
 Overall, K-Means K=6 was selected as the main clustering solution because it was fitted on the full dataset and produced interpretable groups with a practical cluster-size distribution.
+
+---
 
 ## 12. Reproducibility and Output Files
 
@@ -576,6 +648,26 @@ The clustering scripts and generated outputs are organized in the project reposi
 - `report/clustering_pca.png`
 - `report/clustering_dendrogram.png`
 
+### Reproduction Commands
+
+Run the following commands from the repository root after installing the project dependencies:
+
+```powershell
+python Frontend/src/clustering/prepare_clustering_data.py
+
+python Frontend/src/clustering/kmeans_baseline.py
+
+python Frontend/src/clustering/agglomerative_experiments.py
+
+python Frontend/src/clustering/dbscan_experiments.py
+
+python Frontend/src/clustering/kmeans_feature_expansion.py
+
+python Frontend/src/clustering/generate_cluster_profiles.py
+
+python Frontend/src/clustering/generate_visualizations.py
+```
+
 The experiments use a fixed random seed of 42 where sampling and model initialization require reproducibility.
 
 The output CSV files preserve the detailed experimental results, including execution times recorded by the scripts.
@@ -586,13 +678,12 @@ The output CSV files preserve the detailed experimental results, including execu
 
 This work applied three unsupervised learning algorithms to the H2 City Hotel booking dataset.
 
-The data preparation process retained all 79,330 observations and selected 13 clustering features. Numerical scaling and categorical encoding produced a 35-dimensional representation for clustering.
+The data preparation process retained all 79,330 observations and selected 13 clustering features. Numerical scaling and categorical encoding produced a 35-dimensional representation for the main clustering pipeline.
 
-K-Means, Agglomerative Clustering, and DBSCAN were investigated using different configurations.
+K-Means, Agglomerative Clustering, and DBSCAN were investigated using baseline configurations and parameter experiments.
 
-The experiments demonstrated that the highest Silhouette Score or lowest Davies–Bouldin Index does not necessarily produce the most useful clustering solution. Cluster balance, noise, and interpretability must also be considered.
+The experiments demonstrated that the highest Silhouette Score or lowest Davies–Bouldin Index does not necessarily produce the most useful clustering solution. Cluster balance, noise, computational requirements, and interpretability must also be considered.
 
 K-Means with six clusters was selected as the primary solution because it provided a practical balance between cluster distribution and interpretability while being fitted on the complete dataset.
 
 Finally, PCA visualization, a sample-based dendrogram, and cluster profiles were generated to support the interpretation of the clustering results.
-
