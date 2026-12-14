@@ -673,8 +673,40 @@ The experiments use a fixed random seed of 42 where sampling and model initializ
 The output CSV files preserve the detailed experimental results, including execution times recorded by the scripts.
 
 ---
+## 13. Clustering Leakage Audit
 
-## 13. Conclusion
+The clustering task is unsupervised. No target variable or final booking outcome is used to create the clusters.
+
+### Excluded Variables
+
+The following variables were excluded:
+
+- `IsCanceled`: represents the cancellation outcome of the current booking.
+- `ReservationStatus`: contains the final reservation status.
+- `ReservationStatusDate`: may reveal information about events occurring after booking.
+- `ADR`: excluded to avoid grouping bookings using the price outcome.
+- `AssignedRoomType`: may reflect changes made after the initial booking.
+- `BookingChanges`: may contain information accumulated after the booking was created.
+
+### Retained Variables
+
+The selected features describe booking characteristics, including lead time, stay duration, guest composition, market segment, deposit type, and customer type.
+
+`PreviousCancellations` was retained because it represents historical cancellation behavior, not the outcome of the current booking.
+
+`HasCompany` indicates whether company information is available, while `TotalNights` combines weekend and weekday nights.
+
+### Preprocessing and Evaluation
+
+- No supervised target labels were used for clustering or parameter selection.
+- Numerical and categorical features were prepared separately.
+- Numerical features were standardized, and categorical features were one-hot encoded.
+- Fixed random seeds were used where applicable.
+- Evaluation used internal clustering metrics: Silhouette Score and Davies-Bouldin Index.
+- No final supervised test labels were used to select clustering configurations.
+
+This audit helps ensure that the discovered groups reflect booking characteristics rather than being artificially determined by final booking outcomes.
+## 14. Conclusion
 
 This work applied three unsupervised learning algorithms to the H2 City Hotel booking dataset.
 
