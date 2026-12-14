@@ -20,7 +20,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### Run (from the repo root)
+### Run (from the `Frontend` folder: `cd Frontend`)
 ```
 python -m src.classification audit                              # data check + leakage evidence
 python -m src.classification eda                                # plots, skewness, outliers (train only)
@@ -30,8 +30,13 @@ python -m src.classification train --model xgboost              # Sama
 python -m src.classification pca_lda                            # PCA / LDA comparison
 python -m src.classification final                              # compare, test once, save model
 python -m src.classification predict                            # predict one booking
-python -m unittest discover tests                               # run the tests
+python -m unittest discover -s ..\tests                         # run the tests
 ```
-Results: `outputs/classification/`. Saved model: `artifacts/classification/` (not in git; regenerate with `final`).
+GUI (two terminals, from the repo root):
+```
+cd Frontend\server; python -m uvicorn main:app --port 8001 --reload   # backend (FastAPI)
+cd Frontend\client; npm install; npm run dev                         # website (React)
+```
+Code: `Frontend/src/classification/`. Results: `outputs/classification/`. Saved model: `artifacts/classification/` (not in git; regenerate with `final`).
 
 **Selected model:** XGBoost (tuned_3), CV F1 0.604, test F1 0.595, test ROC-AUC 0.789.

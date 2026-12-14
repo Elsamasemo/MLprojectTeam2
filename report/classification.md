@@ -9,9 +9,9 @@
 | B.5 | PCA and LDA | Toqa Yehia | `dimred.py` |
 | B.6–B.7 | Model 2 – Random Forest, Model 3 – XGBoost | Sama | `models/random_forest.py`, `models/xgboost_model.py` |
 | B.8–B.10 | Model comparison, final test evaluation, confusion matrix | Sama | `final.py` |
-| B.11–B.12 | Saved pipeline, inference and application | Sama | `predict.py`, `frontend/classification_api.py`, `frontend/src/Classification.jsx` |
+| B.11–B.12 | Saved pipeline, inference and application | Sama | `predict.py`, `Frontend/server/classification_api.py`, `Frontend/client/src/Classification.jsx` |
 
-All code is in `src/classification/`; all results are in `outputs/classification/`.
+All code is in `Frontend/src/classification/`; all results are in `outputs/classification/`.
 
 ---
 
@@ -298,7 +298,7 @@ A readable copy without the model goes to `outputs/classification/selected_model
 
 **Application.**
 - CLI: `python -m src.classification predict` asks for the 20 booking fields.
-- GUI: the InnSight **Classification** page (`frontend/src/Classification.jsx`), backed by FastAPI endpoints in `frontend/classification_api.py`:
+- GUI: the InnSight **Classification** page (`Frontend/client/src/Classification.jsx`), backed by FastAPI endpoints in `Frontend/server/classification_api.py`:
   - `GET /api/classification/summary`: selected model, the 12-run comparison, test results, PCA/LDA table
   - `GET /api/classification/models`: the three models and how many search trials each one ran
   - `GET /api/classification/trials/{model}`: the RandomizedSearchCV trials of one model, ranked by CV F1
@@ -324,7 +324,7 @@ The Classification page has these sections, from top to bottom:
 
 ---
 
-## Reproduce (from the repo root)
+## Reproduce (from the `Frontend` folder: `cd Frontend`)
 ```
 python -m src.classification audit                              # data check + leakage evidence (B.3)
 python -m src.classification eda                                # EDA on the training set (B.2.4)
@@ -334,10 +334,10 @@ python -m src.classification train --model xgboost              # B.7
 python -m src.classification pca_lda                            # B.5 (needs Random Forest results)
 python -m src.classification final                              # B.8–B.11: compare, test once, save model
 python -m src.classification predict                            # predict one booking
-python -m unittest discover tests                               # unit tests
+python -m unittest discover -s ..\tests                         # unit tests
 ```
 GUI (two terminals, from the repo root):
 ```
-cd frontend; ..\.venv\Scripts\python.exe -m uvicorn main:app --port 8001 --reload
-cd frontend; npm install; npm run dev
+cd Frontend\server; ..\..\.venv\Scripts\python.exe -m uvicorn main:app --port 8001 --reload
+cd Frontend\client; npm install; npm run dev
 ```
