@@ -612,7 +612,17 @@ The algorithms were not all fitted on the same number of observations, so their 
 Overall, K-Means K=6 was selected as the main clustering solution because it was fitted on the full dataset and produced interpretable groups with a practical cluster-size distribution.
 
 ---
+### Training-Time Comparison
 
+The following table compares the baseline and selected configurations for each algorithm. Training times are reported in seconds and may vary depending on the execution environment.
+
+| Algorithm | Baseline Configuration | Baseline Time (s) | Selected Configuration | Selected Time (s) |
+|---|---|---:|---|---:|
+| K-Means | K=2 | 0.2986 | K=6 | 1.5405 |
+| Agglomerative | Ward, K=2 | 0.5024 | Ward, K=6 | 0.4776 |
+| DBSCAN | eps=0.5, min_samples=5 | 0.0600 | eps=1.5, min_samples=15 | 0.0533 |
+
+K-Means was fitted on the full dataset, whereas Agglomerative Clustering and DBSCAN were fitted on a 5,000-observation sample. Therefore, these execution times provide context about the experiments but should not be interpreted as a strictly controlled performance comparison.
 ## 12. Reproducibility and Output Files
 
 The clustering scripts and generated outputs are organized in the project repository.
