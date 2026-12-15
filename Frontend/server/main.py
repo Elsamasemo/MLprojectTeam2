@@ -36,6 +36,8 @@ from xgb_api import router as xgb_router
 app.include_router(xgb_router)
 from cat_api import router as cat_router
 app.include_router(cat_router)
+from clustering_api import router as clustering_router
+app.include_router(clustering_router)
 HERE = Path(__file__).parent
 EDA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\Regression\eda_output")
 DATA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\cleaned")   # *_train.csv / *_test.csv variants

@@ -4,6 +4,7 @@ import Classification from "./Classification";
 import RegressionModels from "./RegressionModels";
 import XGBoostModels from "./XGBoostModels";
 import CatBoostModels from "./CatBoostModels";
+import Clustering from "./Clustering";
 
 import {
   Activity,
@@ -735,15 +736,18 @@ export default function App() {
 
           {/* CLASSIFICATION */}
           {activePage === "Classification" && <Classification />}
+          {/* CLUSTERING */}
+{activePage === "Clustering" && <Clustering />}
 
           {/* OTHER WORKSPACES */}
-          {![
-            "Overview",
-            "Dataset Explorer",
-            "Regression",
-            "Classification",
-          ].includes(activePage) && (
-            <section className="empty-workspace">
+{![
+  "Overview",
+  "Dataset Explorer",
+  "Regression",
+  "Classification",
+  "Clustering",
+].includes(activePage) && (
+  <section className="empty-workspace">
               <div className="empty-workspace-icon">
                 <FlaskConical size={28} />
               </div>
