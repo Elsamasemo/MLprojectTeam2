@@ -38,10 +38,12 @@ from cat_api import router as cat_router
 app.include_router(cat_router)
 from clustering_api import router as clustering_router
 app.include_router(clustering_router)
-HERE = Path(__file__).parent
-EDA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\Regression\eda_output")
-DATA_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\cleaned")   # *_train.csv / *_test.csv variants
-RAW_FILE = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\data\H2.csv")  # optional: Path(r"C:\...\H2.csv") to show "before" in Dataset Explorer
+HERE = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+EDA_DIR = ROOT_DIR / "Regression" / "eda_output"
+DATA_DIR = ROOT_DIR / "data" / "cleaned"
+RAW_FILE = ROOT_DIR / "data" / "H2.csv"
 RUNS, MODELS_DIR = HERE / "runs", HERE / "models"
 RUNS.mkdir(exist_ok=True)
 MODELS_DIR.mkdir(exist_ok=True)
