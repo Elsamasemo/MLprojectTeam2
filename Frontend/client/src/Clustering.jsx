@@ -352,7 +352,7 @@ export default function Clustering() {
             </p>
 
             <img
-              src={`${API}/visualizations/clustering_pca.png`}
+              src={`${API}/visualizations/pca`}
               alt="Clustering PCA visualization"
               style={{
                 width: "100%",
@@ -368,8 +368,8 @@ export default function Clustering() {
               A tree representation of hierarchical cluster merging.
             </p>
 
-            <img
-              src={`${API}/visualizations/clustering_dendrogram.png`}
+                        <img
+              src={`${API}/visualizations/dendrogram`}
               alt="Agglomerative clustering dendrogram"
               style={{
                 width: "100%",
