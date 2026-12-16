@@ -1,0 +1,36 @@
+Cluster,Feature,TopCategory,Percentage
+0,MarketSegment,Online TA,87.36
+0,DepositType,No Deposit,99.96
+0,CustomerType,Transient,88.89
+0,Meal,BB,73.71
+0,ReservedRoomType,A,64.36
+1,MarketSegment,Groups,54.85
+1,DepositType,Non Refund,61.75
+1,CustomerType,Transient,58.91
+1,Meal,BB,80.97
+1,ReservedRoomType,A,98.41
+2,MarketSegment,Online TA,38.04
+2,DepositType,No Deposit,86.06
+2,CustomerType,Transient,68.93
+2,Meal,BB,77.09
+2,ReservedRoomType,A,86.52
+3,MarketSegment,Corporate,45.42
+3,DepositType,No Deposit,96.86
+3,CustomerType,Transient,79.8
+3,Meal,BB,92.61
+3,ReservedRoomType,A,84.96
+4,MarketSegment,Corporate,67.6
+4,DepositType,No Deposit,85.31
+4,CustomerType,Transient,59.62
+4,Meal,BB,98.04
+4,ReservedRoomType,A,86.88
+5,MarketSegment,Online TA,78.73
+5,DepositType,No Deposit,99.94
+5,CustomerType,Transient,91.29
+5,Meal,BB,89.64
+5,ReservedRoomType,A,44.89
+6,MarketSegment,Online TA,35.71
+6,DepositType,No Deposit,91.43
+6,CustomerType,Transient,68.57
+6,Meal,BB,88.57
+6,ReservedRoomType,A,88.57

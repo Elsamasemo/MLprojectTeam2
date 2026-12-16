@@ -1,52 +1,58 @@
-"""
-Agglomerative clustering experiments for the CSE382 project.
-
-Reproduces the documented 5,000-observation frequency-proportional sample.
-The sample is drawn WITH replacement. SampleWeight is used to define sampling
-probabilities, not passed as a fit weight to AgglomerativeClustering.
-
-Run from the project root:
-    .venv\Scripts\python.exe src\clustering\agglomerative_experiments.py
-"""
 
 from pathlib import Path
+import time
 
 import numpy as np
 import pandas as pd
+
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 
 
-# ---------------------------------------------------------------------
+# ==================================================
 # 1. Configuration
-# ---------------------------------------------------------------------
+# ==================================================
 
 RANDOM_STATE = 42
-SAMPLE_SIZE = 5_000
+SAMPLE_SIZE = 5000
 
 LINKAGES = ("ward", "complete", "average")
 K_VALUES = range(5, 10)
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = ROOT / "data" / "best_train_weighted.csv"
+BASELINE_K = 2
+SELECTED_LINKAGE = "ward"
+SELECTED_K = 6
+
+ROOT = Path(__file__).resolve().parents[3]
+DATA_PATH = ROOT / "data" / "cleaned" / "clustering_data.csv"
+RESULTS_DIR = ROOT / "report" / "clustering_results"
 
 
-# ---------------------------------------------------------------------
-# 2. Load data and reproduce the approved representation
-# ---------------------------------------------------------------------
+# ==================================================
+# 2. Load dataset
+# ==================================================
 
 df = pd.read_csv(DATA_PATH)
-weights = df["SampleWeight"].to_numpy(dtype=float)
+
+print("Dataset shape:", df.shape)
+
+
+# ==================================================
+# 3. Select the same 13 features used by K-Means
+# ==================================================
 
 num_cols = [
     "LeadTime",
     "TotalNights",
     "Adults",
     "Children",
-    "ADR",
     "TotalOfSpecialRequests",
+    "PreviousCancellations",
+    "IsRepeatedGuest",
+    "HasCompany",
 ]
+
 cat_cols = [
     "MarketSegment",
     "DepositType",
@@ -55,118 +61,201 @@ cat_cols = [
     "ReservedRoomType",
 ]
 
+X_num = df[num_cols].copy()
+X_cat = df[cat_cols].copy()
+
+X_num = X_num.apply(pd.to_numeric, errors="coerce")
+X_num = X_num.fillna(X_num.median())
+
+for col in cat_cols:
+    X_cat[col] = X_cat[col].fillna("Unknown").astype(str)
+
+
+# ==================================================
+# 4. Scale and encode
+# ==================================================
+
 scaler = StandardScaler()
-scaler.fit(df[num_cols], sample_weight=weights)
-X_num_scaled = scaler.transform(df[num_cols])
+X_num_scaled = scaler.fit_transform(X_num)
 
-encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-X_cat_encoded = encoder.fit_transform(df[cat_cols])
+encoder = OneHotEncoder(
+    handle_unknown="ignore",
+    sparse_output=False
+)
 
-X_ready = np.hstack((X_num_scaled, X_cat_encoded))
+X_cat_encoded = encoder.fit_transform(X_cat)
 
-print("Dataset shape:", df.shape)
-print("Physical rows:", len(df))
-print("Represented bookings:", int(weights.sum()))
+X_ready = np.hstack([
+    X_num_scaled,
+    X_cat_encoded
+])
+
 print("Encoded feature matrix:", X_ready.shape)
 
 
-# ---------------------------------------------------------------------
-# 3. Reproduce the frequency-proportional sample
-# ---------------------------------------------------------------------
+# ==================================================
+# 5. Select reproducible random sample
+# ==================================================
 
 rng = np.random.default_rng(RANDOM_STATE)
-probabilities = weights / weights.sum()
+
+sample_size = min(SAMPLE_SIZE, len(df))
 
 sample_indices = rng.choice(
     len(df),
-    size=SAMPLE_SIZE,
-    replace=True,
-    p=probabilities,
+    size=sample_size,
+    replace=False
 )
+
 X_sample = X_ready[sample_indices]
 
-print(f"\nSample size: {len(X_sample)} (with replacement)")
-print("Random state:", RANDOM_STATE)
+print("Sample size:", len(X_sample))
 
 
-# ---------------------------------------------------------------------
-# 4. Baseline: scikit-learn defaults
-# ---------------------------------------------------------------------
-# AgglomerativeClustering defaults to n_clusters=2 and linkage="ward".
-# This is explicitly labelled as a library-default baseline.
+# ==================================================
+# 6. Baseline experiment
+# ==================================================
 
-print("\n========== BASELINE: SCIKIT-LEARN DEFAULTS ==========")
+print("\n========== BASELINE: WARD K=2 ==========")
 
-baseline = AgglomerativeClustering()
+baseline = AgglomerativeClustering(
+    n_clusters=BASELINE_K,
+    linkage="ward",
+    metric="euclidean"
+)
+
+start_time = time.perf_counter()
 baseline_labels = baseline.fit_predict(X_sample)
+baseline_time = time.perf_counter() - start_time
 
-baseline_sizes = pd.Series(baseline_labels).value_counts().sort_index()
-baseline_silhouette = silhouette_score(X_sample, baseline_labels)
-baseline_db = davies_bouldin_score(X_sample, baseline_labels)
+baseline_sizes = (
+    pd.Series(baseline_labels)
+    .value_counts()
+    .sort_index()
+)
 
-print("Configuration: n_clusters=2, linkage='ward' (library defaults)")
+baseline_silhouette = silhouette_score(
+    X_sample,
+    baseline_labels
+)
+
+baseline_db = davies_bouldin_score(
+    X_sample,
+    baseline_labels
+)
+
+print("Configuration: K=2, linkage=ward")
 print("Silhouette:", round(baseline_silhouette, 4))
 print("Davies-Bouldin:", round(baseline_db, 4))
+print("Training time (seconds):", round(baseline_time, 4))
 print("Cluster sizes:")
 print(baseline_sizes.to_string())
 
 
-# ---------------------------------------------------------------------
-# 5. Systematic search: linkage x number of clusters
-# ---------------------------------------------------------------------
+# ==================================================
+# 7. Optimization search
+# ==================================================
 
 results = []
 
-print("\n========== AGGLOMERATIVE SEARCH ==========")
+results.append({
+    "Experiment": "Baseline",
+    "Linkage": "ward",
+    "K": BASELINE_K,
+    "Silhouette": baseline_silhouette,
+    "DaviesBouldin": baseline_db,
+    "SmallestCluster": int(baseline_sizes.min()),
+    "LargestCluster": int(baseline_sizes.max()),
+    "TrainingTimeSeconds": baseline_time,
+    "Selected": False
+})
+
+print("\n========== AGGLOMERATIVE OPTIMIZATION SEARCH ==========")
 
 for linkage_name in LINKAGES:
+
     for k in K_VALUES:
+
         print(f"\nRunning linkage={linkage_name}, K={k} ...")
 
         model = AgglomerativeClustering(
             n_clusters=k,
             linkage=linkage_name,
-            metric="euclidean",
+            metric="euclidean"
         )
+
+        start_time = time.perf_counter()
         labels = model.fit_predict(X_sample)
+        training_time = time.perf_counter() - start_time
 
         sizes = pd.Series(labels).value_counts()
-        silhouette = silhouette_score(X_sample, labels, metric="euclidean")
-        db_score = davies_bouldin_score(X_sample, labels)
+
+        silhouette = silhouette_score(
+            X_sample,
+            labels,
+            metric="euclidean"
+        )
+
+        db_score = davies_bouldin_score(
+            X_sample,
+            labels
+        )
+
+        is_selected = (
+            linkage_name == SELECTED_LINKAGE
+            and k == SELECTED_K
+        )
 
         row = {
+            "Experiment": "Optimization search",
             "Linkage": linkage_name,
             "K": k,
             "Silhouette": silhouette,
             "DaviesBouldin": db_score,
             "SmallestCluster": int(sizes.min()),
             "LargestCluster": int(sizes.max()),
+            "TrainingTimeSeconds": training_time,
+            "Selected": is_selected
         }
+
         results.append(row)
 
         print("Silhouette:", round(silhouette, 4))
         print("Davies-Bouldin:", round(db_score, 4))
+        print("Training time (seconds):", round(training_time, 4))
         print("Smallest cluster:", int(sizes.min()))
         print("Largest cluster:", int(sizes.max()))
 
 
-# ---------------------------------------------------------------------
-# 6. Final table and selected configuration
-# ---------------------------------------------------------------------
+# ==================================================
+# 8. Save results
+# ==================================================
 
 results_df = pd.DataFrame(results)
 
-print("\n========== SEARCH RESULTS ==========")
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+results_df.to_csv(
+    RESULTS_DIR / "agglomerative_results.csv",
+    index=False
+)
+
+
+# ==================================================
+# 9. Display baseline and optimization comparison
+# ==================================================
+
+print("\n========== BASELINE AND OPTIMIZATION RESULTS ==========")
 print(results_df.round(4).to_string(index=False))
 
-selected = results_df[
-    (results_df["Linkage"] == "ward") & (results_df["K"] == 7)
-]
-print("\n========== DOCUMENTED PRACTICAL SELECTION ==========")
+
+# ==================================================
+# 10. Display selected configuration
+# ==================================================
+
+selected = results_df[results_df["Selected"] == True]
+
+print("\n========== SELECTED AGGLOMERATIVE CONFIGURATION ==========")
 print(selected.round(4).to_string(index=False))
 
-print(
-    "\nNote: the practical Ward K=7 choice is not necessarily the "
-    "numerical optimum. Inspect cluster-size balance and usefulness "
-    "alongside internal metrics."
-)
+print("\nResults saved successfully!")

@@ -11,9 +11,9 @@ from pathlib import Path
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-# Folder that holds inference.py, model_store.py, cleaning.py, variants.py, saved_models/
-REGRESSION_DIR = Path(r"C:\Users\malak\Downloads\Ml proj\MLprojectTeam2\Regression")
-sys.path.append(str(REGRESSION_DIR))
+# Locate Regression folder relative to the project root
+REGRESSION_DIR = Path(__file__).resolve().parents[2] / "Regression"
+sys.path.insert(0, str(REGRESSION_DIR))
 
 import inference  # noqa: E402
 import model_store as store  # noqa: E402
