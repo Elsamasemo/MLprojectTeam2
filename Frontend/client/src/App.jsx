@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import DatasetExplorer from "./DatasetExplorer";
 import Classification from "./Classification";
 import RegressionModels from "./RegressionModels";
+import XGBoostModels from "./XGBoostModels";
+import CatBoostModels from "./CatBoostModels";
+import Clustering from "./Clustering";
+
 import {
   Activity,
   BarChart3,
@@ -16,7 +20,6 @@ import {
   Play,
   RefreshCw,
   Settings2,
-  Upload,
 } from "lucide-react";
 
 const API = "/api";
@@ -97,11 +100,32 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [variants, setVariants] = useState(null);
   const [models, setModels] = useState(null);
+
   const [regModels, setRegModels] = useState([]);
   const [selectedRegModel, setSelectedRegModel] = useState("");
+
   const [dataset, setDataset] = useState(null);
 
+  // XGBoost models
+  const [xgbModels, setXgbModels] = useState({
+    baseline: [],
+    tuned: [],
+  });
+
+  const [xgbPicked, setXgbPicked] = useState("base");
+
+  // CatBoost models
+  const [catModels, setCatModels] = useState({
+    baseline: [],
+    symmetrictree: [],
+    depthwise: [],
+    lossguide: [],
+  });
+
+  const [catPicked, setCatPicked] = useState("base");
+
   const [selectedVariant, setSelectedVariant] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [datasetLoading, setDatasetLoading] = useState(false);
   const [error, setError] = useState("");
@@ -140,9 +164,11 @@ export default function App() {
       }
     } catch (err) {
       setHealth(null);
+
       setError(
         "Could not connect to the backend. Make sure FastAPI is running, then refresh the data."
       );
+
       console.error("Could not load initial data:", err);
     } finally {
       setLoading(false);
@@ -182,14 +208,71 @@ export default function App() {
     }
   }, [selectedVariant]);
 
+  // Load available regression models
   useEffect(() => {
-    fetch("/api/regression/models").then((r) => r.json()).then(setRegModels).catch(() => {});
+    fetch("/api/regression/models")
+      .then((r) => r.json())
+      .then(setRegModels)
+      .catch((e) =>
+        console.error("Could not load regression models:", e)
+      );
   }, []);
+
   const variantList = getList(variants, "variants");
   const modelList = getList(models, "models");
 
   const variantOptions = variantList.map(getItemName).filter(Boolean);
   const modelOptions = modelList.map(getItemName).filter(Boolean);
+
+  // Load XGBoost models
+  useEffect(() => {
+    fetch("/api/xgb/models")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(setXgbModels)
+      .catch((e) =>
+        console.error("Could not load XGBoost models:", e)
+      );
+  }, []);
+
+  // Load CatBoost models
+  useEffect(() => {
+    fetch("/api/cat/models")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(setCatModels)
+      .catch((e) =>
+        console.error("Could not load CatBoost models:", e)
+      );
+  }, []);
+
+  // Determine selected model type
+  const isXgb = selectedRegModel.startsWith("xgboost_");
+  const isCat = selectedRegModel.startsWith("catboost_");
+  const isBoost = isXgb || isCat;
+
+  // Determine selected XGBoost or CatBoost stage
+  const boostStage = isXgb
+    ? selectedRegModel.replace("xgboost_", "")
+    : isCat
+      ? selectedRegModel.replace("catboost_", "")
+      : "";
+
+  // Get the available variants for the selected model stage
+  const boostList = isXgb
+    ? xgbModels[boostStage] || []
+    : isCat
+      ? catModels[boostStage] || []
+      : [];
+
+  const boostPicked = isXgb ? xgbPicked : catPicked;
+  const setBoostPicked = isXgb ? setXgbPicked : setCatPicked;
+
+  const boostEntry =
+    boostList.find((v) => v.variant === boostPicked) ||
+    boostList.find((v) => v.variant === "base") ||
+    boostList[0];
+
+  // Linear Regression and Neural Network keep the original layout.
+  const isClassic = selectedRegModel !== "" && !isBoost;
 
   return (
     <div className="app-shell">
@@ -314,6 +397,7 @@ export default function App() {
             </div>
           )}
 
+          {/* OVERVIEW */}
           {activePage === "Overview" && (
             <div className="overview-page">
               <div
@@ -394,10 +478,12 @@ export default function App() {
             </div>
           )}
 
+          {/* DATASET EXPLORER */}
           {activePage === "Dataset Explorer" && (
-              <DatasetExplorer variants={variants} />
+            <DatasetExplorer variants={variants} />
           )}
 
+          {/* REGRESSION */}
           {activePage === "Regression" && (
             <>
               <div className="regression-banner">
@@ -417,48 +503,54 @@ export default function App() {
               </div>
 
               <div className="regression-grid">
-                <section className="panel">
-                  <div className="panel-heading">
-                    <div>
-                      <h3>Dataset configuration</h3>
-                      <p>Choose the data variant used for the workflow.</p>
+                {/* CLASSIC MODEL DATASET CONFIGURATION */}
+                {isClassic && (
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h3>Dataset configuration</h3>
+                        <p>
+                          Choose the data variant used for the workflow.
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <label className="field-label">Dataset variant</label>
+                    <label className="field-label">Dataset variant</label>
 
-                  <select
-                    className="select-control full-width"
-                    value={selectedVariant}
-                    onChange={(event) =>
-                      setSelectedVariant(event.target.value)
-                    }
-                  >
-                    <option value="">Select variant</option>
+                    <select
+                      className="select-control full-width"
+                      value={selectedVariant}
+                      onChange={(event) =>
+                        setSelectedVariant(event.target.value)
+                      }
+                    >
+                      <option value="">Select variant</option>
 
-                    {variantOptions.map((variant) => (
-                      <option key={variant} value={variant}>
-                        {variant}
-                      </option>
-                    ))}
-                  </select>
+                      {variantOptions.map((variant) => (
+                        <option key={variant} value={variant}>
+                          {variant}
+                        </option>
+                      ))}
+                    </select>
 
-                  <div className="field-note">
-                    The selected variant is loaded from the backend.
-                  </div>
+                    <div className="field-note">
+                      The selected variant is loaded from the backend.
+                    </div>
 
-                  <button
-                    className="button button-primary full-width"
-                    onClick={() => loadDataset(selectedVariant)}
-                    disabled={!selectedVariant || datasetLoading}
-                  >
-                    <RefreshCw size={16} />
-                    {datasetLoading
-                      ? "Loading dataset…"
-                      : "Load dataset summary"}
-                  </button>
-                </section>
+                    <button
+                      className="button button-primary full-width"
+                      onClick={() => loadDataset(selectedVariant)}
+                      disabled={!selectedVariant || datasetLoading}
+                    >
+                      <RefreshCw size={16} />
+                      {datasetLoading
+                        ? "Loading dataset…"
+                        : "Load dataset summary"}
+                    </button>
+                  </section>
+                )}
 
+                {/* MODEL SELECTION */}
                 <section className="panel">
                   <div className="panel-heading">
                     <div>
@@ -471,24 +563,82 @@ export default function App() {
 
                   <label className="field-label">Model</label>
 
-                                    <select
+                  <select
                     className="select-control full-width"
                     value={selectedRegModel}
                     onChange={(e) => setSelectedRegModel(e.target.value)}
                   >
                     <option value="">Select a model</option>
 
+                    {/* XGBoost */}
+                    <option
+                      value="xgboost_baseline"
+                      disabled={!xgbModels.baseline.length}
+                    >
+                      XGBoost - Baseline
+                      {xgbModels.baseline.length
+                        ? ""
+                        : " (not saved yet)"}
+                    </option>
+
+                    <option
+                      value="xgboost_tuned"
+                      disabled={!xgbModels.tuned.length}
+                    >
+                      XGBoost - Tuned
+                      {xgbModels.tuned.length
+                        ? ""
+                        : " (not saved yet)"}
+                    </option>
+
+                    {/* CatBoost Baseline */}
+                    <option
+                      value="catboost_baseline"
+                      disabled={!catModels.baseline.length}
+                    >
+                      CatBoost - Baseline
+                      {catModels.baseline.length
+                        ? ""
+                        : " (not saved yet)"}
+                    </option>
+
+                    {/* CatBoost Growth Policies */}
+                    {[
+                      ["symmetrictree", "SymmetricTree"],
+                      ["depthwise", "Depthwise"],
+                      ["lossguide", "Lossguide"],
+                    ].map(([stage, label]) => (
+                      <option
+                        key={stage}
+                        value={`catboost_${stage}`}
+                        disabled={!catModels[stage]?.length}
+                      >
+                        CatBoost - {label}
+                        {catModels[stage]?.length
+                          ? ""
+                          : " (not saved yet)"}
+                      </option>
+                    ))}
+
+                    {/* Other Regression Models */}
                     {regModels.map((m) => (
-                      <option key={m.id} value={m.id} disabled={!m.available}>
-                        {m.name}{m.available ? "" : " (not saved yet)"}
+                      <option
+                        key={m.id}
+                        value={m.id}
+                        disabled={!m.available}
+                      >
+                        {m.name}
+                        {m.available ? "" : " (not saved yet)"}
                       </option>
                     ))}
                   </select>
 
-                  <div className="field-note">
-                    Training controls and hyperparameter configuration are the
-                    next implementation step.
-                  </div>
+                  {isClassic && (
+                    <div className="field-note">
+                      Training controls and hyperparameter configuration are
+                      the next implementation step.
+                    </div>
+                  )}
 
                   <button
                     className="button button-primary full-width"
@@ -503,31 +653,101 @@ export default function App() {
                     Open model and predict
                   </button>
                 </section>
+
+                {/* BOOSTING MODEL VARIANT SELECTION */}
+                {!isClassic && (
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h3>Data variant</h3>
+                        <p>
+                          The feature engineering applied before training.
+                        </p>
+                      </div>
+                    </div>
+
+                    <label className="field-label">Variant</label>
+
+                    <select
+                      className="select-control full-width"
+                      value={boostEntry?.variant || ""}
+                      disabled={
+                        !isBoost ||
+                        (boostStage !== "baseline" && boostList.length < 2)
+                      }
+                      onChange={(e) => setBoostPicked(e.target.value)}
+                    >
+                      {!isBoost && (
+                        <option value="">
+                          Available for XGBoost and CatBoost models
+                        </option>
+                      )}
+
+                      {boostList.map((v) => (
+                        <option key={v.variant} value={v.variant}>
+                          {v.variant}
+                        </option>
+                      ))}
+                    </select>
+
+                    {boostStage !== "baseline" &&
+                      boostList.length === 1 && (
+                        <div className="field-note">
+                          This is the variant the model was trained on.
+                        </div>
+                      )}
+                  </section>
+                )}
               </div>
 
-              <DataPanel
-                title="Dataset summary"
-                data={dataset}
-                emptyText="Select a dataset variant to inspect its summary."
-              />
+              {/* CLASSIC MODEL INFORMATION */}
+              {isClassic && (
+                <>
+                  <DataPanel
+                    title="Dataset summary"
+                    data={dataset}
+                    emptyText="Select a dataset variant to inspect its summary."
+                  />
 
-              <DataPanel
-                title="Available models and default parameters"
-                data={models}
-                emptyText="Loading model information…"
-              />
+                  <DataPanel
+                    title="Available models and default parameters"
+                    data={models}
+                    emptyText="Loading model information…"
+                  />
+                </>
+              )}
 
-              <RegressionModels selected={selectedRegModel} />
+              {/* MODEL COMPONENTS */}
+              {isXgb ? (
+                <XGBoostModels
+                  stage={boostStage}
+                  variant={boostEntry?.variant}
+                />
+              ) : isCat ? (
+                <CatBoostModels
+                  stage={boostStage}
+                  variant={boostEntry?.variant}
+                />
+              ) : (
+                <RegressionModels selected={selectedRegModel} />
+              )}
             </>
           )}
+
+          {/* CLASSIFICATION */}
           {activePage === "Classification" && <Classification />}
-          {![
-            "Overview",
-            "Dataset Explorer",
-            "Regression",
-            "Classification",
-          ].includes(activePage) && (
-            <section className="empty-workspace">
+          {/* CLUSTERING */}
+{activePage === "Clustering" && <Clustering />}
+
+          {/* OTHER WORKSPACES */}
+{![
+  "Overview",
+  "Dataset Explorer",
+  "Regression",
+  "Classification",
+  "Clustering",
+].includes(activePage) && (
+  <section className="empty-workspace">
               <div className="empty-workspace-icon">
                 <FlaskConical size={28} />
               </div>
@@ -552,6 +772,7 @@ export default function App() {
             <span>
               InnSight <span className="footer-dot">·</span> Hotel Insights
             </span>
+
             <span>Hotel booking demand · ADR prediction</span>
           </footer>
         </div>

@@ -1,0 +1,40 @@
+{
+    "source": "data/H2.csv",
+    "original_rows": 79330,
+    "prepared_rows": 79330,
+    "rows_removed": 0,
+    "numeric_features": [
+        "LeadTime",
+        "TotalNights",
+        "Adults",
+        "Children",
+        "TotalOfSpecialRequests",
+        "PreviousCancellations",
+        "IsRepeatedGuest",
+        "HasCompany"
+    ],
+    "categorical_features": [
+        "MarketSegment",
+        "DepositType",
+        "CustomerType",
+        "Meal",
+        "ReservedRoomType"
+    ],
+    "identifier": "RowID",
+    "excluded_from_clustering": [
+        "ADR",
+        "IsCanceled",
+        "ReservationStatus",
+        "ReservationStatusDate",
+        "AssignedRoomType",
+        "BookingChanges"
+    ],
+    "notes": [
+        "All original H2 observations are retained.",
+        "No target variable is used.",
+        "ADR is excluded from clustering.",
+        "RowID is an identifier, not a clustering feature.",
+        "Missing numerical values are imputed using medians.",
+        "Missing categorical values are represented as Unknown."
+    ]
+}
