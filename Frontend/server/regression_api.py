@@ -20,8 +20,8 @@ router = APIRouter(prefix="/api/regression", tags=["regression"])
 # model key -> saved bundle ({"pipe", "features", "schema"}, see save_bundle below)
 #BUNDLES = {"linear": MODELS_DIR / "linear.joblib", "nn": MODELS_DIR / "nn.joblib"}
 MODELS = {
-    "linear": ("Linear Regression", "Baseline"),
-    #"linear_tuned": ("Linear Regression", "Tuned"),
+    "linear": ("Linear Regression", "Tuned"),
+    "linear_basline": ("Linear Regression", "Basline"),
     "nn": ("Neural Network", "Baseline"),
     "nn_tuned": ("Neural Network", "Tuned"),
     "nn_bestVariant": ("Neural Network", "Best Variant"),

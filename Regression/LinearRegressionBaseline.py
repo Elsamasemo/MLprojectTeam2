@@ -8,19 +8,20 @@ The settings in section 1 are already filled in because typing them teaches noth
 
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
+import numpy as np # math on arrays
+import pandas as pd #dataframes
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler                                #function transform to wrap functions in the pipeline
 
-# ============================================================
+
 # 1. SETTINGS (given)
-# ============================================================
+
 
 #OUT_DIR = Path("/content/cleaned")
+
 OUT_DIR = Path(r"C:\Users\user\ML\MLprojectTeam2\data\cleaned")
 
 VARIANT = "combined_best_features"
@@ -29,7 +30,7 @@ EXPERIMENT = "keep_all"
 TARGET_TRANSFORM = "sqrt"            # "none" | "sqrt" | "log1p"
 MIN_CATEGORY_COUNT = 100
 
-NON_FEATURES = ["ADR", "RowID", "GroupID", "SampleWeight"]
+NON_FEATURES = ["ADR", "RowID", "GroupID", "SampleWeight"] #group for dupicates , sample weights for fitting
 LEAKY = ["ReservationStatus", "ReservationStatusDate"]
 
 FEATURE_TRANSFORMS = {
@@ -47,25 +48,26 @@ FEATURE_TRANSFORMS = {
     "RequiredCarParkingSpaces": "none",
 }
 
-FEATURE_FUNCS = {"log1p": np.log1p, "sqrt": np.sqrt}
+FEATURE_FUNCS = {"log1p": np.log1p, "sqrt": np.sqrt} 
 
 # (forward, inverse) pair for the target.
 TARGET_FUNCS = {
     "none": (lambda y: y, lambda p: p),
-    "sqrt": (np.sqrt, lambda p: np.square(np.clip(p, 0, None))),
+    "sqrt": (np.sqrt, lambda p: np.square(np.clip(p, 0, None))),#clip the numbers under zero for sqrt
     "log1p": (np.log1p, np.expm1),
 }
 
 
-# ============================================================
+
 # 2. LOAD AND PREPARE
-# ============================================================
+
 
 def load_data(variant, experiment):
     """Return (train, val) read from the saved .pkl files."""
     # TODO: your Task 1 code
     train=pd.read_pickle(OUT_DIR / f"{variant}_{experiment}.pkl")
     val=pd.read_pickle(OUT_DIR / f"{variant}_validation_original.pkl")
+    #pickles are dataframes stored with there data types (faster to read and write) only python can read them
     return train,val
     # CHECK: train, val = load_data("base", "keep_all"); print(train.shape, val.shape)
 
@@ -87,17 +89,9 @@ def split_xy(df):
     weights=df["SampleWeights"] if "sampleWeights" in df.columns else None
     return x,y,weights
 
-    #   extra   = turn every non-numeric column of X into plain text with .astype(str)
-    #             (loop over X.columns, check pd.api.types.is_numeric_dtype)
-    for col in x.columns:
-      if not pd.api.types.is_numeric_dtype(x[col]):
-        x[col]=x[col].astype(str)
-    # CHECK: "ADR" not in X.columns, len(X) == len(y)
 
-
-# ============================================================
 # 3. DECIDE WHICH TRANSFORM EACH COLUMN GETS
-# ============================================================
+
 
 def column_roles(X_train):
     """Return (chosen, binary, categorical)."""
@@ -144,9 +138,9 @@ def transform_report(X_train, chosen):
     # CHECK: "Skew after" is closer to 0 than "Skew before" for most rows
 
 
-# ============================================================
+
 # 4. PIPELINE
-# ============================================================
+
 
 def build_pipeline(X_train, model,use_feature_transforms=True):
     """Return a Pipeline: preprocessing step called "prep", then the model called "model"."""
