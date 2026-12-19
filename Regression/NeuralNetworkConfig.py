@@ -24,7 +24,6 @@ SQRT_COLS = ["LeadTime", "StaysInWeekendNights", "PreviousCancellations",
 LEADTIME_ALREADY_TRANSFORMED = {"lead_sqrt", "lead_log1p"}   # don't transform twice
 TRANSFORM_VARIANTS = {"target_log", "lead_sqrt", "lead_log1p", "lead_log1p_added"}  # these only run when TRANSFORMS = True
 ALWAYS_SKIP = {"agent_native_categorical"}   # tree-only, not for a neural network
-SANITY_GROUP = "T15_sanity"                  # leakage checks, never ranked as best
 
 TEXT_COLUMNS = {"Agent", "Country", "CompanyGroup", "ArrivalDOW", "Season"}  # read as text
 NON_FEATURE_COLUMNS = ["RowID", "GroupID", "ADR"]   # never fed to the network

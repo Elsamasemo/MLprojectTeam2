@@ -82,9 +82,10 @@ def prepare_data(Variant=VARIANT, Experiment=EXPERIMENT):
     X_va, y_va, _ = split_xy(val)
     groupNUMS=train["GroupID"].to_numpy()
     #make sure that no training row is identical to a validation row, to avoid data leakage
-    dup = (X_tr.merge(X_va.drop_duplicates().assign(_dup=True),
+    dup = (X_tr.merge(X_va.drop_duplicates().assign(_dup=True),# we remove from validation
                       how="left", on=list(X_tr.columns))["_dup"]
            .eq(True).to_numpy())
+     #adding a dup column to vali to compare it with train so we rempve them and no leakage happens
     keep = ~dup
     print(f"Training rows removed (identical to a validation row): {int(dup.sum())}")
 
@@ -154,7 +155,7 @@ def build_pipeline(X_train, model,s):
 
     steps = [("prep", prep)]
     if s["pca"]:
-        steps.append(("pca", PCA(n_components=s["pca"], random_state=42)))
+        steps.append(("pca", PCA(n_components=s["pca"], random_state=42)))                                       #num of components to keep or perectent of varients
     steps.append(("model", model))
     return Pipeline(steps)
 
@@ -175,10 +176,10 @@ def fit_and_evaluate(X_tr, y_tr, w_tr, X_va, y_va, model,s):
     return pipe, evaluate(y_va, pred)
 
 #spliting , cross validation and running the tunes
-def make_splits(X_tr, y_tr, groups, n_splits=5):
+def make_splits(X_tr, y_tr, groups, n_splits=5):#groups group id for everu training row
     splits =list(GroupKFold(n_splits=n_splits).split(X_tr, y_tr,groups))
-    for i, (tr_i, va_i) in enumerate(splits, 1):
-        if set(groups[tr_i]) & set(groups[va_i]):
+    for i, (tr_i, va_i) in enumerate(splits, 1):#loops over splits
+        if set(groups[tr_i]) & set(groups[va_i]): #id is in both training and validation
             raise ValueError(f"Group overlap detected in fold {i}")
         print(f"Fold {i}: train={len(tr_i)}, held-out={len(va_i)}")
     return splits
@@ -186,8 +187,8 @@ def make_splits(X_tr, y_tr, groups, n_splits=5):
 def cv_config(name, s, X, y, w, splits):
     maes, rmses, r2s = [], [], []
     for tr_i, va_i in splits:
-        w_fold = w.iloc[tr_i] if w is not None else None
-        _, m = fit_and_evaluate(X.iloc[tr_i], y.iloc[tr_i], w_fold,
+        w_fold = w.iloc[tr_i] if w is not None else None # if sample weights exist
+        _, m = fit_and_evaluate(X.iloc[tr_i], y.iloc[tr_i], w_fold, #by poistion
                                 X.iloc[va_i], y.iloc[va_i], make_model(s["alpha"]), s)
         maes.append(m["MAE"]); rmses.append(m["RMSE"]); r2s.append(m["R2"])
     return {"Configuration": name, **s,
@@ -203,11 +204,11 @@ def run_tuning(title, configurations, base, csv_name):
     print("=" * 70)
 
     X, y, w, groups, _, _ = prepare_data()
-    splits = make_splits(X, y, groups)
+    splits = make_splits(X, y, groups)#folds
 
     rows = []
     for name, changes in configurations.items():
-        s = {**base, **changes}
+        s = {**base, **changes}#merges the base setting s and the current changes for each configration
         row = cv_config(name, s, X, y, w, splits)
         rows.append(row)
         print(f"{name}: CV MAE={row['CV_MAE']:.4f} (std {row['CV_MAE_STD']:.4f})")
@@ -226,7 +227,7 @@ def best_settings(csv_name):
     if not path.exists():
         print(f"{csv_name} not found, using default settings.")
         return dict(DEFAULTS)
-    row = pd.read_csv(path).iloc[0]
+    row = pd.read_csv(path).iloc[0]# reads top spot cause it is the best one
     return {
         "alpha": None if pd.isna(row["alpha"]) else float(row["alpha"]),
         "min_count": int(row["min_count"]),

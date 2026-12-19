@@ -6,6 +6,7 @@ sklearn Pipeline (linear regression):
 
 Hand-written pipeline (the neural network): see nn_bundle.py -> save_nn_bundle().
 """
+#make job.lib
 from pathlib import Path
 
 import joblib

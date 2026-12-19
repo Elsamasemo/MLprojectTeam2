@@ -30,7 +30,7 @@ EXPERIMENT = "keep_all"
 TARGET_TRANSFORM = "sqrt"            # "none" | "sqrt" | "log1p"
 MIN_CATEGORY_COUNT = 100
 
-NON_FEATURES = ["ADR", "RowID", "GroupID", "SampleWeight"] #group for dupicates , sample weights for fitting
+NON_FEATURES = ["ADR", "RowID", "GroupID", "SampleWeight"] #group for dupicates , sample weights for row  importants
 LEAKY = ["ReservationStatus", "ReservationStatusDate"]
 
 FEATURE_TRANSFORMS = {
@@ -211,7 +211,7 @@ def evaluate(y_true, pred):
     # TODO: your Task 5 code
     mae = mean_absolute_error(y_true, pred)
     rmse = np.sqrt(mean_squared_error(y_true, pred))
-    r2 = r2_score(y_true, pred)
+    r2 = r2_score(y_true, pred) #Total variation vs. leftover error: An R² of 0.75 means 75% of the spread in y around its average is captured by your predictors, while 25% comes from other factors
     return {"RMSE": rmse, "MAE": mae, "R2": r2}
     # CHECK: evaluate(y_va, baseline) has an R2 close to 0
 
@@ -252,7 +252,8 @@ if __name__ =="__main__":
 # Remove training rows whose inputs also appear in validation
     tr_dup = X_tr.merge(X_va.drop_duplicates().assign(_dup=True),
                     how="left", on=list(X_tr.columns))["_dup"].eq(True).to_numpy()
-    X_tr, y_tr = X_tr[~tr_dup], y_tr[~tr_dup]
+    #adding a dup column to vali to compare it with train so we rempve them and no leakage happens
+    X_tr, y_tr = X_tr[~tr_dup], y_tr[~tr_dup] #leave the comments that are not duplicates
     w_tr = w_tr[~tr_dup] if w_tr is not None else None
     print("Training rows removed:", tr_dup.sum())
 

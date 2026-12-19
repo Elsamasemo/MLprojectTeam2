@@ -6,7 +6,7 @@ See export_for_gui() at the bottom of NeuralNetVarients_patched.py.
 """
 import numpy as np
 import pandas as pd
-
+#just saves
 
 class NNPredictor:
     def __init__(self, state):

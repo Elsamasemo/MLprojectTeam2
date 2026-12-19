@@ -5,7 +5,7 @@ from pathlib import Path
 import NeuralNetwork as NN
 import NeuralNetworkConfig as config
 import cleaning
-
+#run export nn_
 
 # --------------------------------------------------
 # 1. Select the variant used during tuning
@@ -45,7 +45,7 @@ opts = meta[name]["options"]
 # --------------------------------------------------
 # 4. Export tuned model
 # --------------------------------------------------
-
+###calls export
 result, predictor = NN.export_for_gui(
     name,
     opts,

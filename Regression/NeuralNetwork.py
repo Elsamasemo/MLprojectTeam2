@@ -14,6 +14,7 @@ def load_variant(out_dir, name):
     train = pd.read_csv(out_dir / f"{name}_train.csv", **options)
     test = pd.read_csv(out_dir / f"{name}_test.csv", **options)
     return train, test
+
 def choose_target_transform(options):
     if config.TRANSFORMES:
         if options.get("log_target"):
@@ -22,12 +23,14 @@ def choose_target_transform(options):
             return "sqrt"
     else:
         return "none"
+    
 def transform_target(y,pref):
     if pref=="log":
         return np.log1p(y)
     elif pref=="sqrt":
         return np.sqrt(y)   
     return y
+
 def undo_target_transform(y,pref):
     if pref=="log":
         return np.expm1(y)
@@ -54,12 +57,12 @@ def apply_feature_transforms(train , test ,numeric_cols,varient_name):
 def target_encoding(train,test,text_cols,target_col,state=None):
     #encoder=TargetEncoder(cols=text_cols, smoothing="auto",random_state=SEED,cv=5)
     encoder = TargetEncoder(
-        smooth="auto",
+        smooth="auto",#smooth target encoding values
         cv=5,
         random_state=config.SEED,
         target_type="continuous"
     )
-    train_ENCODED=pd.DataFrame(encoder.fit_transform(train[text_cols],target_col), columns=text_cols)
+    train_ENCODED=pd.DataFrame(encoder.fit_transform(train[text_cols],target_col), columns=text_cols)#fit learns the relathionship betwenen categorical data and target
     test_ENCODED=pd.DataFrame(encoder.transform(test[text_cols]), columns=text_cols)
     if state is not None:   # ADDED
         state["encoder"] = encoder
@@ -78,7 +81,7 @@ def prepare_features(train,test,variant_name,y_trainTrans,options,state=None):
         state["binary_cols"] = binary_cols
         state["numeric_cols"] = numeric_cols
         # Save medians for missing numeric values
-        state["medians"] = {
+        state["medians"] = {#used in gui for missing data
             col: pd.to_numeric(train[col], errors="coerce").median()
             for col in numeric_cols + binary_cols
         }
@@ -101,18 +104,18 @@ def prepare_features(train,test,variant_name,y_trainTrans,options,state=None):
     if targetEncoded_cols:
         train_ENCODED,test_ENCODED=target_encoding(train,test,targetEncoded_cols,y_trainTrans,state)
     else:
-        train_ENCODED=pd.DataFrame(index=train.index)
+        train_ENCODED=pd.DataFrame(index=train.index)#empty array
         test_ENCODED=pd.DataFrame(index=test.index)
     
-    train_num=pd.concat([train[numeric_cols],train_ENCODED],axis=1)
+    train_num=pd.concat([train[numeric_cols],train_ENCODED],axis=1)#add horizontlly cols
     test_num=pd.concat([test[numeric_cols],test_ENCODED],axis=1)
     train_parts,test_parts=[],[]
     #3 scale numeric features
-    if train_num.shape[1]>0:
+    if train_num.shape[1]>0:#at least one numeric column
         Scaler =StandardScaler()
         if state is not None:   # for saving
             state["scaler"] = Scaler
-        train_parts.append( Scaler.fit_transform(train_num))
+        train_parts.append( Scaler.fit_transform(train_num))#get mean and standerd deviation fro  data
         test_parts.append( Scaler.transform(test_num))
         # add binary features as is
     if binary_cols:
@@ -121,7 +124,7 @@ def prepare_features(train,test,variant_name,y_trainTrans,options,state=None):
     # one hot encoding for text features that are not target encoded
     onehot_cols=[col for col in text_cols if col not in targetEncoded_cols]
     if onehot_cols:
-        train_dummies = pd.get_dummies(train[onehot_cols], dtype=float)
+        train_dummies = pd.get_dummies(train[onehot_cols], dtype=float)#column for each categoty
         test_dummies = pd.get_dummies(test[onehot_cols], dtype=float)
         test_dummies = test_dummies.reindex(columns=train_dummies.columns, fill_value=0.0)
         #This forces the test columns to match training exactly. Missing columns are added filled with 0
@@ -133,7 +136,7 @@ def prepare_features(train,test,variant_name,y_trainTrans,options,state=None):
     if state is not None:   # ADDED
         state.update(targetEncoded_cols=targetEncoded_cols, onehot_cols=onehot_cols)
 
-    return np.hstack(train_parts), np.hstack(test_parts)
+    return np.hstack(train_parts), np.hstack(test_parts)#puts all features back togyhther
 #network#
 def train_and_predict(X_train, y_train, X_test, state=None):
     y_mean, y_std = y_train.mean(), y_train.std()
@@ -148,10 +151,10 @@ def predict_zero_propablity(X_train, y_train, X_test, state=None):
     is_zero = (y_train == 0)
     model = MLPClassifier(**config.NETWORK)
     model.fit(X_train, is_zero)
-    zero_column = list(model.classes_).index(True)
+    zero_column = list(model.classes_).index(True)#index of the the learned classas (true/false) which column is true / false
     if state is not None:   # ADDED
         state["zero_model"] = model
-    return model.predict_proba(X_test)[:, zero_column]
+    return model.predict_proba(X_test)[:, zero_column]#retuen propbality that adr is zero
 
 def score(y_true, y_pred):
     return {"rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
@@ -190,7 +193,6 @@ def run_variant(name, opts, train, test,state=None):
 
     # 4) score against the real, untransformed ADR
     result = score(y_test, predictions)
-    result["n_features"] = X_train.shape[1]
     #temp
     if state is not None:
         state["test_predictions"] = predictions.copy()
@@ -198,7 +200,7 @@ def run_variant(name, opts, train, test,state=None):
 
    # ADDED: save the model for the GUI.  Run once for the variant + hyperparameters you chose.
 def export_for_gui(name, opts, train, test, gui_name="nn"):
-    import sys; sys.path.append(r"C:\Users\user\ML\MLprojectTeam2\Frontend\server")      # <- set this path
+    import sys; sys.path.append(r"C:\Users\user\ML\MLprojectTeam2\Frontend\server")      
     from nn_bundle import NNPredictor
     from model_export import dump_bundle, make_schema
     state = {}
