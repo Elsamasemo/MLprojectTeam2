@@ -1,3 +1,4 @@
+# Proves the leakage: prints the cancel rate for each value of the suspicious columns
 
 import io
 from contextlib import redirect_stdout
@@ -8,6 +9,7 @@ from src.classification.config import OUT_DIR, TARGET
 from src.classification.data import load_raw, remove_exact_duplicates
 
 
+# IsCanceled is 0 or 1, so its mean is the cancel rate
 def _rate(df, by):
     t = df.groupby(by)[TARGET].agg(rows="size", cancel_rate="mean")
     return t.sort_values("rows", ascending=False).round(3)
@@ -31,20 +33,25 @@ def run_audit():
         print(df.describe().T[["min", "50%", "max"]].to_string())
 
         print("\n" + "=" * 70, "\nLEAKAGE EVIDENCE (cancel rate per value)\n" + "=" * 70)
+        # Check-Out = 0% and Canceled = 100%, so this column is the answer
         print("\n[direct] ReservationStatus -> is the label itself:")
         print(_rate(df, "ReservationStatus"))
 
+        # Did the guest get a different room from the one they booked?
+        # Rooms are given at check-in, so a changed room means they arrived (only 5.2% canceled)
         mismatch = (df["ReservedRoomType"] != df["AssignedRoomType"]).rename("room_changed")
         print("\n[indirect] AssignedRoomType differs from ReservedRoomType "
               "(room is assigned at check-in):")
         print(_rate(df.assign(room_changed=mismatch), "room_changed"))
 
+        # Country is corrected at check-in, so canceled bookings often keep the default (PRT)
         print("\n[indirect] Country - top 6 (paper: nationality corrected at check-in):")
         print(_rate(df, "Country").head(6))
 
         print("\n[indirect] BookingChanges > 0 (counted until check-in or cancellation):")
         print(_rate(df.assign(has_changes=df["BookingChanges"] > 0), "has_changes"))
 
+        # 0% canceled with parking: too perfect to trust
         print("\n[borderline] RequiredCarParkingSpaces > 0:")
         print(_rate(df.assign(parking=df["RequiredCarParkingSpaces"] > 0), "parking"))
 

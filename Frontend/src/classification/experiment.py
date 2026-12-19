@@ -1,3 +1,4 @@
+# Trains and scores every model the same way (5 folds, F1 picks the best)
 
 import json
 import time
@@ -9,6 +10,9 @@ from src.classification.config import N_SPLITS, SEED, OUT_DIR
 from src.classification.data import prepare_data, to_xy
 from src.classification.preprocess import make_pipeline
 
+# precision = when we predict a cancellation, how often we are right
+# recall    = how many of the real cancellations we caught
+# f1        = high only when both are good
 SCORING = {
     "accuracy": "accuracy",
     "precision": "precision",
@@ -17,13 +21,16 @@ SCORING = {
     "roc_auc": "roc_auc",
     "pr_auc": "average_precision",
 }
+# We choose by F1. Accuracy is misleading: always saying "not canceled" gives 70%
 SELECTION_METRIC = "f1"
 
 
+# Split train into 5 parts with the same cancel rate in each
 def get_cv():
     return StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
 
 
+# Train on 4 parts, check on 1, repeat 5 times, then take the average
 def run_cv(pipe, X, y):
     start = time.perf_counter()
     res = cross_validate(pipe, X, y, cv=get_cv(), scoring=SCORING,
@@ -38,6 +45,7 @@ def run_cv(pipe, X, y):
     return out
 
 
+# Try random settings and return the best one. n_iter = number of tries
 def run_search(pipe, search_space, X, y, n_iter):
     space = {f"model__{k}": v for k, v in search_space.items()}
     search = RandomizedSearchCV(pipe, space, n_iter=n_iter, scoring=SELECTION_METRIC,
@@ -53,6 +61,7 @@ def _clean_params(params):
     return json.dumps({k: (v.item() if hasattr(v, "item") else v) for k, v in params.items()})
 
 
+# Run the 4 versions of a model: baseline, tuned_1, tuned_2 and tuned_3
 def run_model(spec, X=None, y=None):
 
     if X is None:

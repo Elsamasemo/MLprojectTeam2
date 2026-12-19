@@ -1,3 +1,4 @@
+# The menu: each command runs one file
 
 import argparse
 

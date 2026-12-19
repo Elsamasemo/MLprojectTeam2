@@ -1,3 +1,4 @@
+# Loads the data, removes copies, splits into train and test, then cleans
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -18,17 +19,23 @@ def load_raw(path=DATA_PATH):
     return raw
 
 
+# Remove repeated bookings (79,330 -> 53,428)
 def remove_exact_duplicates(raw):
     is_dup = raw.duplicated(keep="first")
     return raw.loc[~is_dup].reset_index(drop=True), int(is_dup.sum())
 
 
+# 80% train, 20% test
 def split_train_test(df):
+    # stratify keeps the same cancel rate (30%) in both parts
     train, test = train_test_split(df, test_size=TEST_SIZE,
                                    stratify=df[TARGET], random_state=SEED)
     return train.reset_index(drop=True), test.reset_index(drop=True)
 
 
+# Clean the table
+# is_train=True  -> learn the fill values and save them in params
+# is_train=False -> learn nothing, only use the params from train
 def clean(df, params=None, is_train=True):
 
     if not is_train and params is None:
@@ -49,6 +56,8 @@ def clean(df, params=None, is_train=True):
 
     df["Meal"] = df["Meal"].replace({"Undefined": "SC"})
 
+    # A booking with 0 guests isn't real, so we drop it from train only.
+    # Test stays as it is, because in real life we can't delete bookings.
     no_guests = (df["Adults"] + df["Children"] + df["Babies"]) == 0
     if is_train:
         df = df.loc[~no_guests].copy()
@@ -56,6 +65,8 @@ def clean(df, params=None, is_train=True):
     else:
         log.append(f"kept {int(no_guests.sum())} zero-guest rows (test is never filtered)")
 
+    # Important: "Undefined" becomes the most common value (the mode).
+    # The mode is learned from train only. Using test would be leakage.
     for c in MODE_COLUMNS:
         if is_train:
             ok = df[c][df[c].str.lower() != "undefined"]
@@ -64,6 +75,7 @@ def clean(df, params=None, is_train=True):
         df.loc[bad, c] = params[f"mode_{c}"]
         log.append(f"{c}: {int(bad.sum())} Undefined -> '{params[f'mode_{c}']}'")
 
+    # No agent means the guest booked without one, which is useful information
     df["Agent"] = df["Agent"].fillna(NO_AGENT)
 
     df["HasCompany"] = df["Company"].notna().astype(int)
@@ -77,6 +89,7 @@ def clean(df, params=None, is_train=True):
     return df, params, log
 
 
+# Separate the 21 features (X) from the answer (y)
 def to_xy(df):
     return df[FEATURES].copy(), df[TARGET].astype(int)
 

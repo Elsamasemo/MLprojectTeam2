@@ -1,3 +1,5 @@
+# Explores the training data with charts before any training
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -73,6 +75,7 @@ def cancel_rate_by_number(train):
     save(fig, "eda_cancel_rate_by_number.png")
 
 
+# Find outliers with the IQR rule. We count them but keep them, because they are real bookings
 def skew_and_outliers(train):
     rows = []
     for col in NUMERIC_FEATURES:
@@ -106,6 +109,8 @@ def skew_and_outliers(train):
     return table
 
 
+# log1p shrinks big values. It helps Logistic Regression a little (F1 0.578 -> 0.594)
+# We didn't use it, because the final model is XGBoost
 def log_transform_check(train):
     X, y = to_xy(train)
     rows = []

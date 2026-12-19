@@ -1,3 +1,5 @@
+# 12 checks that the data is prepared correctly
+
 import unittest
 
 import numpy as np

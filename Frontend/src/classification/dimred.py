@@ -1,3 +1,7 @@
+# Tests whether fewer columns can do the same job
+# PCA = keeps the most variance, without looking at the answers
+# LDA = uses the answers to separate canceled from not canceled
+# Result: both were slightly worse, so we kept the original columns
 
 import json
 
@@ -27,7 +31,9 @@ def best_params(spec):
     return json.loads(t.iloc[0]["params"])
 
 
+# How many components keep 95% of the variance? 24 out of 83
 def pca_variance(X):
+    # Scale first, or PCA will follow the biggest numbers
     Z = build_preprocessor(scale=True).fit_transform(X)
     pca = PCA(random_state=SEED).fit(Z)
     cum = np.cumsum(pca.explained_variance_ratio_)
@@ -62,6 +68,7 @@ def run_dimred():
 
     rows = []
 
+    # PCA and LDA go inside the pipeline, so there is no leakage
     def record(spec, representation, extra_steps):
         params = best_params(spec)
         pipe = make_pipeline(spec.make_model(**params), scale=True, extra_steps=extra_steps)
@@ -72,6 +79,7 @@ def run_dimred():
               f"ROC-AUC={s['cv_roc_auc']:.4f} ({s['fit_time_s']:.1f}s/fold)")
 
     pca_step = [("pca", PCA(n_components=n_keep, random_state=SEED))]
+    # LDA gives at most (classes - 1) columns: 2 - 1 = 1
     lda_step = [("lda", LinearDiscriminantAnalysis(n_components=1))]
 
     print("\n=== Original vs PCA (two models) and vs LDA (Logistic Regression) ===")

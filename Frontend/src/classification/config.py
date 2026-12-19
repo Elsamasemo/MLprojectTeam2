@@ -1,3 +1,4 @@
+# Settings: every fixed choice is here, and the other files only read it
 
 from pathlib import Path
 
@@ -32,8 +33,11 @@ PLACEHOLDERS = {
 MODE_COLUMNS = ["MarketSegment", "DistributionChannel"]
 NO_AGENT = "No Agent"
 
+# Leakage = information the hotel doesn't have yet when the booking is made
+# Direct: these columns are the answer itself
 DIRECT_LEAKAGE = ["ReservationStatus", "ReservationStatusDate"]
 
+# Indirect: these change after the booking is made
 INDIRECT_LEAKAGE = [
     "AssignedRoomType",
     "BookingChanges",
@@ -41,12 +45,14 @@ INDIRECT_LEAKAGE = [
     "Country",
 ]
 
+# Borderline: we aren't sure when these are known, so we removed them to be safe
 BORDERLINE = [
     "ADR",
     "RequiredCarParkingSpaces",
     "TotalOfSpecialRequests",
 ]
 
+# Not leakage, just not useful: future years are new, Company is 95% empty, Babies is almost always 0
 NOT_USEFUL = ["ArrivalDateYear", "Company", "Babies"]
 
 DROP_COLUMNS = DIRECT_LEAKAGE + INDIRECT_LEAKAGE + BORDERLINE + NOT_USEFUL
@@ -63,6 +69,7 @@ CATEGORICAL_FEATURES = [
 ]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
+# Categories with fewer than 100 bookings share one column
 MIN_CATEGORY_COUNT = 100
 
 DECISION_THRESHOLD = 0.5

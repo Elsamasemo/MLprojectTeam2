@@ -1,3 +1,5 @@
+# Builds the pipeline: one object that prepares a booking and predicts
+# Order: fill gaps -> scale or one-hot -> model
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -11,10 +13,14 @@ from src.classification.config import (
 
 def build_preprocessor(scale=True):
 
+    # Fill gaps with the median, because outliers barely affect it
     num_steps = [("impute", SimpleImputer(strategy="median"))]
+    # Put all numbers on the same scale (0 = average)
     if scale:
         num_steps.append(("scale", StandardScaler()))
 
+    # One-hot: a 0/1 column for each category, so we don't create a false order
+    # Rare or new categories go into one "infrequent" column
     cat_steps = [
         ("impute", SimpleImputer(strategy="most_frequent")),
         ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist",
