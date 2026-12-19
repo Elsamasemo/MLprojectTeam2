@@ -21,16 +21,15 @@ RANDOM_STATE = 42
 # ENCODINGS = [
 #     "native",
 #     "onehot",
-#     "target"
 # ]
 ENCODINGS = ["native"]
 
 # Target encoding smoothing:
 # Controls how much category means are shrunk toward
 # the overall training-fold target mean.
-TARGET_SMOOTHING = 20 #moderate the target encoding for smal freq cat
+#TARGET_SMOOTHING = 20 #moderate the target encoding for smal freq cat
 MODEL_PARAMS = {
-    "objective": "reg:squarederror",
+    "objective": "reg:squarederror", #loss func
     "n_estimators": 500,
     "learning_rate": 0.05,
     "max_depth": 6,
@@ -38,7 +37,7 @@ MODEL_PARAMS = {
     "colsample_bytree": 0.8,
     "reg_lambda": 1.0,
     "random_state": RANDOM_STATE,
-    "n_jobs": -1,
+    "n_jobs": -1, #	Use available CPU threads
     "tree_method": "hist"
 }
 
@@ -59,13 +58,8 @@ def prepare_data(df):
     return X, y, groups
 
 def get_column_types(X):
-    categorical_cols = X.select_dtypes(
-        include=["object", "string", "category"]
-    ).columns.tolist()
-    numeric_cols = [
-        col for col in X.columns
-        if col not in categorical_cols
-    ]
+    categorical_cols = X.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+    numeric_cols = [col for col in X.columns if col not in categorical_cols]
     return numeric_cols, categorical_cols
 
 # 3. DUPLICATE WEIGHTS
@@ -77,248 +71,188 @@ def calculate_duplicate_weights(X):
         list(X.columns),
         sort=False,
         dropna=False,
-        observed=True
-    ).ngroup()
-    counts = ids.map(ids.value_counts())
+        observed=True).ngroup() #include only combinations that i have, don't generate
+    counts = ids.map(ids.value_counts()) #maps each row to count of its group.
     weights = 1 / np.sqrt(counts)
     return weights.to_numpy(dtype=float)
 
 # 4. ZERO ADR RULE
 
 def get_zero_mask(base_rows):
-    return (
-        base_rows["TotalNights"].eq(0)
-        |
-        base_rows["ReservedRoomType"].eq("P")
-    )
+    return (base_rows["TotalNights"].eq(0)|base_rows["ReservedRoomType"].eq("P"))
 
-def apply_zero_rule(predictions, base_rows):
-    predictions = np.maximum(
-        np.asarray(predictions, dtype=float),
-        0
-    )
-    zero_mask = get_zero_mask(base_rows).to_numpy()
+def apply_zero_rule(predictions, base_rows):#base rows:cleaned test data that be predicted
+    predictions = np.maximum(np.asarray(predictions, dtype=float),0)
+    zero_mask = get_zero_mask(base_rows).to_numpy()#converts that Series into a NumPy Boolean array,
+    #because predictions now numpy array
     predictions[zero_mask] = 0
     return predictions
 
 # 5. CREATE XGBOOST MODEL
 
-def create_xgb(enable_categorical=False):
+def create_xgb(enable_categorical=False):#just return the configurations not train yet
     return XGBRegressor(
         **MODEL_PARAMS,
-        enable_categorical=enable_categorical
-    )
+        enable_categorical=enable_categorical)#true for native, false for other
 
 # 6. ENCODING
-
 # 6.1 Native Categorical Encoding
-
 def encode_native(X_train, X_val):
     X_train = X_train.copy()
     X_val = X_val.copy()
-    _, categorical_cols = get_column_types(X_train)
+    _, categorical_cols = get_column_types(X_train) #numerical ignored
     for col in categorical_cols:
-        train_values = X_train[col].astype("category")
-        categories = train_values.cat.categories
-        X_train[col] = train_values
-        X_val[col] = pd.Categorical(
-            X_val[col],
-            categories=categories
-        )
+        train_values = X_train[col].astype("category") #not normal string
+        categories = train_values.cat.categories #built-in func return the cats
+        X_train[col] = train_values #just convert datatypes
+        X_val[col] = pd.Categorical(X_val[col],categories=categories) #cat param ensures same cat in train and val, if diff put null
     return X_train, X_val
 
 # 6.2 One-Hot Encoding
-
 def encode_onehot(X_train, X_val):
     numeric_cols, categorical_cols = get_column_types(X_train)
-    transformers = []
+    transformers = [] #instruction will be applied
     if numeric_cols:
-        transformers.append(
-            (
-                "numeric",
-                "passthrough",
-                numeric_cols
-            )
-        )
-    if categorical_cols:
-        transformers.append(
-            (
-                "categorical",
-                OneHotEncoder(
-                    handle_unknown="ignore",
-                    sparse_output=True
-                ),
-                categorical_cols
-            )
-        )
-    preprocessor = ColumnTransformer(
-        transformers=transformers,
-        remainder="drop"
-    )
+        transformers.append(("numeric","passthrough",numeric_cols))
+                              #name        op           apply on
+    if categorical_cols:                                 # don't raise error     store large no. of zeros more efficient
+        transformers.append(("categorical",OneHotEncoder( handle_unknown="ignore",sparse_output=True),categorical_cols))
+    preprocessor = ColumnTransformer(transformers=transformers,remainder="drop" ) #prepare
     X_train_encoded = preprocessor.fit_transform(X_train)
     X_val_encoded = preprocessor.transform(X_val)
     return X_train_encoded, X_val_encoded
 
 # 6.3 Group-Aware Target Encoding
-
-def calculate_target_mapping(X, y, col):
-    temp = pd.DataFrame({
-        "category": X[col].astype("string").fillna("__MISSING__"),
-        "target": np.asarray(y, dtype=float)
-    })
-    stats = temp.groupby(
-        "category",
-        observed=True
-    )["target"].agg(["mean", "count"])
-    global_mean = float(np.mean(y))
-    # Smoothed category mean.
-    mapping = (
-        stats["mean"] * stats["count"]
-        +
-        TARGET_SMOOTHING * global_mean
-    ) / (
-        stats["count"] + TARGET_SMOOTHING
-    )
-    return mapping, global_mean
-
-def apply_target_mapping(X, col, mapping, global_mean):
-    values = (
-        X[col]
-        .astype("string")
-        .fillna("__MISSING__")
-    )
-    return (
-        values
-        .map(mapping)
-        .fillna(global_mean)
-        .astype(float)
-    )
-
-def encode_target(X_train, X_val, y_train, groups_train):
-    numeric_cols, categorical_cols = get_column_types(X_train)
-    X_train_encoded = X_train[numeric_cols].copy()
-    X_val_encoded = X_val[numeric_cols].copy()
-    if not categorical_cols:
-        return X_train_encoded, X_val_encoded
-
-    # Internal GroupKFold cross-fitting for training rows
-    unique_groups = groups_train.nunique()
-    inner_splits = min(5, unique_groups)
-    if inner_splits < 2:
-        raise ValueError(
-            "Not enough groups for target encoding cross-fitting."
-        )
-    inner_cv = GroupKFold(
-        n_splits=inner_splits
-    )
-    train_encoded = pd.DataFrame(
-        index=X_train.index,
-        columns=categorical_cols,
-        dtype=float
-    )
-    for inner_train_idx, inner_val_idx in inner_cv.split(
-        X_train,
-        y_train,
-        groups_train
-    ):
-        X_inner_train = X_train.iloc[inner_train_idx]
-        X_inner_val = X_train.iloc[inner_val_idx]
-        y_inner_train = y_train.iloc[inner_train_idx]
-        for col in categorical_cols:
-            mapping, global_mean = calculate_target_mapping(
-                X_inner_train,
-                y_inner_train,
-                col
-            )
-            train_encoded.iloc[
-                inner_val_idx,
-                train_encoded.columns.get_loc(col)
-            ] = apply_target_mapping(
-                X_inner_val,
-                col,
-                mapping,
-                global_mean
-            ).to_numpy()
-
-    # Validation encoding:
-    # Learn mappings using the entire outer training fold.
-    val_encoded = pd.DataFrame(
-        index=X_val.index,
-        columns=categorical_cols,
-        dtype=float
-    )
-    for col in categorical_cols:
-        mapping, global_mean = calculate_target_mapping(
-            X_train,
-            y_train,
-            col
-        )
-        val_encoded[col] = apply_target_mapping(
-            X_val,
-            col,
-            mapping,
-            global_mean
-        )
-    X_train_encoded = pd.concat(
-        [X_train_encoded, train_encoded],
-        axis=1
-    )
-    X_val_encoded = pd.concat(
-        [X_val_encoded, val_encoded],
-        axis=1
-    )
-    return X_train_encoded, X_val_encoded
+# def calculate_target_mapping(X, y, col):
+#     temp = pd.DataFrame({
+#         "category": X[col].astype("string").fillna("__MISSING__"),
+#         "target": np.asarray(y, dtype=float)
+#     })
+#     stats = temp.groupby(
+#         "category",
+#         observed=True
+#     )["target"].agg(["mean", "count"])
+#     global_mean = float(np.mean(y))
+#     # Smoothed category mean.
+#     mapping = (
+#         stats["mean"] * stats["count"]
+#         +
+#         TARGET_SMOOTHING * global_mean
+#     ) / (
+#         stats["count"] + TARGET_SMOOTHING
+#     )
+#     return mapping, global_mean
+#
+# def apply_target_mapping(X, col, mapping, global_mean):
+#     values = (
+#         X[col]
+#         .astype("string")
+#         .fillna("__MISSING__")
+#     )
+#     return (
+#         values
+#         .map(mapping)
+#         .fillna(global_mean)
+#         .astype(float)
+#     )
+#
+# def encode_target(X_train, X_val, y_train, groups_train):
+#     numeric_cols, categorical_cols = get_column_types(X_train)
+#     X_train_encoded = X_train[numeric_cols].copy()
+#     X_val_encoded = X_val[numeric_cols].copy()
+#     if not categorical_cols:
+#         return X_train_encoded, X_val_encoded
+#
+#     # Internal GroupKFold cross-fitting for training rows
+#     unique_groups = groups_train.nunique()
+#     inner_splits = min(5, unique_groups)
+#     if inner_splits < 2:
+#         raise ValueError(
+#             "Not enough groups for target encoding cross-fitting."
+#         )
+#     inner_cv = GroupKFold(
+#         n_splits=inner_splits
+#     )
+#     train_encoded = pd.DataFrame(
+#         index=X_train.index,
+#         columns=categorical_cols,
+#         dtype=float
+#     )
+#     for inner_train_idx, inner_val_idx in inner_cv.split(
+#         X_train,
+#         y_train,
+#         groups_train
+#     ):
+#         X_inner_train = X_train.iloc[inner_train_idx]
+#         X_inner_val = X_train.iloc[inner_val_idx]
+#         y_inner_train = y_train.iloc[inner_train_idx]
+#         for col in categorical_cols:
+#             mapping, global_mean = calculate_target_mapping(
+#                 X_inner_train,
+#                 y_inner_train,
+#                 col
+#             )
+#             train_encoded.iloc[
+#                 inner_val_idx,
+#                 train_encoded.columns.get_loc(col)
+#             ] = apply_target_mapping(
+#                 X_inner_val,
+#                 col,
+#                 mapping,
+#                 global_mean
+#             ).to_numpy()
+#
+#     # Validation encoding:
+#     # Learn mappings using the entire outer training fold.
+#     val_encoded = pd.DataFrame(
+#         index=X_val.index,
+#         columns=categorical_cols,
+#         dtype=float
+#     )
+#     for col in categorical_cols:
+#         mapping, global_mean = calculate_target_mapping(
+#             X_train,
+#             y_train,
+#             col
+#         )
+#         val_encoded[col] = apply_target_mapping(
+#             X_val,
+#             col,
+#             mapping,
+#             global_mean
+#         )
+#     X_train_encoded = pd.concat(
+#         [X_train_encoded, train_encoded],
+#         axis=1
+#     )
+#     X_val_encoded = pd.concat(
+#         [X_val_encoded, val_encoded],
+#         axis=1
+#     )
+#     return X_train_encoded, X_val_encoded
 
 # 7. ALIGN AND VALIDATE VARIANT DATA
 
-def load_variant(name, base_df):
+def load_variant(name, base_df):#validate each variant has same rows to be fair
     path = DATA_DIR / f"{name}_train.csv"
     if not path.exists():
-        raise FileNotFoundError(
-            f"Missing variant file: {path}"
-        )
-    variant_df = pd.read_csv(
-        path,
-        low_memory=False
-    )
+        raise FileNotFoundError(f"Missing variant file: {path}")
+    variant_df = pd.read_csv(path,low_memory=False)
     if variant_df["RowID"].duplicated().any():
-        raise ValueError(
-            f"{name}: duplicate RowIDs found."
-        )
+        raise ValueError(f"{name}: duplicate RowIDs found.")
     if base_df["RowID"].duplicated().any():
-        raise ValueError(
-            "Base dataset contains duplicate RowIDs."
-        )
-    if (
-        len(variant_df) != len(base_df)
-        or set(variant_df["RowID"]) != set(base_df["RowID"])
-    ):
-        raise ValueError(
-            f"{name}: rows differ from base dataset."
-        )
+        raise ValueError("Base dataset contains duplicate RowIDs.")
+    if (len(variant_df) != len(base_df)
+        or set(variant_df["RowID"]) != set(base_df["RowID"])):
+        raise ValueError(f"{name}: rows differ from base dataset.")
     # Align variant rows with base rows.
-    variant_df = (
-        variant_df
-        .set_index("RowID")
-        .loc[base_df["RowID"]]
-        .reset_index()
-    )
+    variant_df = (variant_df.set_index("RowID").loc[base_df["RowID"]].reset_index())
     # Check target alignment.
-    if not np.allclose(
-        variant_df["ADR"],
-        base_df["ADR"]
-    ):
-        raise ValueError(
-            f"{name}: ADR mismatch."
-        )
+    if not np.allclose(variant_df["ADR"],base_df["ADR"]):
+        raise ValueError(f"{name}: ADR mismatch.")
     # Check group alignment.
-    if not np.array_equal(
-        variant_df["GroupID"],
-        base_df["GroupID"]
-    ):
-        raise ValueError(
-            f"{name}: GroupID mismatch."
-        )
+    if not np.array_equal(variant_df["GroupID"],base_df["GroupID"]):
+        raise ValueError(f"{name}: GroupID mismatch.")
     return variant_df
 
 # 8. EVALUATE ONE VARIANT + ONE ENCODING
@@ -375,14 +309,14 @@ def evaluate_variant(
                 X_val
             )
             model = create_xgb()
-        elif encoding == "target":
-            X_train_encoded, X_val_encoded = encode_target(
-                X_train,
-                X_val,
-                y_fit,
-                groups_train
-            )
-            model = create_xgb()
+        # elif encoding == "target":
+        #     X_train_encoded, X_val_encoded = encode_target(
+        #         X_train,
+        #         X_val,
+        #         y_fit,
+        #         groups_train
+        #     )
+        #     model = create_xgb()
         else:
             raise ValueError(
                 f"Unknown encoding: {encoding}"
@@ -647,14 +581,14 @@ def run_all_experiments():
         "n_splits": N_SPLITS,
         "random_state": RANDOM_STATE,
         "encodings": ENCODINGS,
-        "target_smoothing": TARGET_SMOOTHING,
+       # "target_smoothing": TARGET_SMOOTHING,
         "model_params": MODEL_PARAMS,
         "duplicate_weighting": "1 / sqrt(duplicate_count)",
         "duplicate_count_scope": "Training fold only",
         "zero_rule": (
             "TotalNights == 0 OR ReservedRoomType == 'P'"
         ),
-        "target_encoding_cross_validation": "GroupKFold",
+      #  "target_encoding_cross_validation": "GroupKFold",
         "final_test_evaluated": False,
         "number_of_variants": len(variant_names),
         "number_of_experiments": total_experiments

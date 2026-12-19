@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field #for shortcut classes without constructor
 from typing import Callable
 import numpy as np
 import pandas as pd
@@ -112,12 +112,13 @@ COMBOS = {
 @dataclass #instead of constructor
 class Variant:
     name: str
-    test: str
-    build: Callable #function to be run
-    options: dict = field(default_factory=dict) #create fresh empty dict for extra settings(weights, log,...)
+    test: str #experiment category
+    build: Callable #function to be applicable
+    options: dict = field(default_factory=dict) #create fresh empty dict for extra settings(weights, log, zero rule,...)
+    #dict not {} to create new for each object
     note: str = ""
 
-def per_frame(fn):
+def per_frame(fn):#wrapper func to exec another
     def build(train, test, raw):
         return fn(train), fn(test)
     return build
@@ -130,7 +131,8 @@ def per_frame_raw(fn):
 def drop_cols(cols):
     return per_frame(lambda d: d.drop(columns=cols))
 
-def raw_col(raw_part, df, col): #get col by rowID
+#We only retrieve values for existing rows not the whole col
+def raw_col(raw_part, df, col): #get col by rowID from raw
     s = raw_part.set_index("RowID")[col]
     if not pd.api.types.is_numeric_dtype(s):
         s = s.astype("string").str.strip()
@@ -148,7 +150,7 @@ def combine_builders(*builders): #to combine any numbers of variants
     return build
 
 def add_back(col): #go back to df r get the col and put it in d
-    return per_frame_raw(lambda d, r: d.assign(**{col: raw_col(r, d, col)})) #** to put the col name not "col"
+    return per_frame_raw(lambda d, r: d.assign(**{col: raw_col(r, d, col)}))
 
 def zero_rule_mask(df):
     return (
@@ -181,12 +183,11 @@ def zero_rule_report(train):
 
 def agent_topk(k):
     def build(train, test, raw):
-        keep = set(train["Agent"].value_counts().head(k).index) #get freq and select top k(head), convert to id, set
+        keep = set(train["Agent"].value_counts().head(k).index) #get freq and select top k(head) id, set
         def f(d):
             return d.assign(Agent=d["Agent"].where(d["Agent"].isin(keep), "Other")) #if non topk -> other, it returns new df not modifying
         return f(train), f(test)
     return build
-#the above 3 levels: exp params, receives df, transform df
 
 def country_topk(k):
     def build(train, test, raw):
@@ -205,9 +206,9 @@ def country_min_freq(n):
         return f(train), f(test)
     return build
 
-def country_frequency(train, test, raw):#try treat it as numeric
-    freq = train["Country"].value_counts(normalize=True)
-    def f(d):#map country to freq, if one in test not in train put it 0
+def country_frequency(train, test, raw):#freq encoding for country
+    freq = train["Country"].value_counts(normalize=True)#count/total
+    def f(d):
         out = d.assign(CountryFreq=d["Country"].map(freq).fillna(0.0).astype(float))
         return out.drop(columns=["Country"])
     return f(train), f(test)
@@ -215,23 +216,23 @@ def country_frequency(train, test, raw):#try treat it as numeric
 def company_top(k):
     def build(train, test, raw):
         def company(df, part):#part=train or test
-            c = raw_col(raw[part], df, "Company").astype("string")
+            c = raw_col(raw[part], df, "Company").astype("string") #get original
             return c.mask(c.str.upper().eq("NULL"))
         top = set(company(train, "train").dropna().value_counts().head(k).index)
         def f(df, part):
             c = company(df, part)
             grp = c.where(c.isin(top), "OtherCompany").mask(c.isna(), "No Company")
+            #not top->other, null->no
             return df.assign(CompanyGroup=grp.astype("string"))
         return f(train, "train"), f(test, "test")
     return build
 
-def raw_numeric(col, flag, keep_flag):#flag like hascompany
+def raw_numeric(col, flag, keep_flag):#like add_back but can drop original col
     def f(d, r):
         out = d.assign(**{col: raw_col(r, d, col)})
         return out if keep_flag else out.drop(columns=[flag])
     return per_frame_raw(f)
 
-#lambda is a simple function without name
 prevcancel_uncapped = per_frame_raw(
     lambda d, r: d.assign(PreviousCancellations=raw_col(r, d, "PreviousCancellations"))
 )
@@ -264,6 +265,7 @@ def _add_dow(d, r):
     month = d["ArrivalDateMonth"].map(cleaning.MONTHS).astype("int64")
     date = pd.to_datetime(dict(year=d["ArrivalDateYear"], month=month, day=day))
     return d.assign(ArrivalDOW=date.dt.day_of_week.astype(str).astype("string"))
+
 dow_added = per_frame_raw(_add_dow)
 
 def _add_season(d):
@@ -271,6 +273,7 @@ def _add_season(d):
     if season.isna().any():
         raise ValueError("Unknown month names found.")
     return d.assign(Season=season.astype("string"))
+
 season_added = per_frame(_add_season)
 
 date_index_only = drop_cols(["ArrivalDateYear", "ArrivalDateMonth", "ArrivalDateWeekNumber"])
@@ -318,7 +321,7 @@ lead_log1p_added = per_frame(lambda d: d.assign(LeadTimeLog=np.log1p(d["LeadTime
 def interaction(name, make):
     def build(train, test, raw):
         counts = make(train).value_counts()
-        keep = set(counts[counts >= MIN_COMBO].index) #.index->get their names
+        keep = set(counts[counts >= MIN_COMBO].index)
         def f(d):
             k = make(d)
             return d.assign(**{name: k.where(k.isin(keep), "Other").astype("string")})
@@ -328,36 +331,17 @@ def interaction(name, make):
 def _lead_bin(d): #convert numeric leadTime to catigorical
     return pd.cut(d["LeadTime"], LEAD_BINS, labels=LEAD_LABELS).astype(str)
 
-inter_segment_month = interaction(
-    "SegmentMonth", lambda d: d["MarketSegment"] + "_" + d["ArrivalDateMonth"]
-)
-inter_segment_leadbin = interaction(
-    "SegmentLeadBin", lambda d: d["MarketSegment"] + "_" + _lead_bin(d)
-)
-inter_room_month = interaction(
-    "RoomMonth", lambda d: d["ReservedRoomType"] + "_" + d["ArrivalDateMonth"]
-)
-inter_room_segment = interaction(
-    "RoomSegment", lambda d: d["ReservedRoomType"] + "_" + d["MarketSegment"]
-)
-inter_room_guests = interaction(
-    "RoomGuests",
-    lambda d: d["ReservedRoomType"] + "_" + d["TotalGuests"].clip(upper=4).astype(str),
-)
-inter_room_nights = interaction(
-    "RoomNights",
-    lambda d: d["ReservedRoomType"] + "_" + d["TotalNights"].clip(upper=7).astype(str),
-)
-inter_segment_customer = interaction(
-    "SegmentCustomer", lambda d: d["MarketSegment"] + "_" + d["CustomerType"]
-)
-inter_deposit_customer = interaction(
-    "DepositCustomer", lambda d: d["DepositType"] + "_" + d["CustomerType"]
-)
+inter_segment_month = interaction("SegmentMonth", lambda d: d["MarketSegment"] + "_" + d["ArrivalDateMonth"])
+inter_segment_leadbin = interaction("SegmentLeadBin", lambda d: d["MarketSegment"] + "_" + _lead_bin(d))
+inter_room_month = interaction("RoomMonth", lambda d: d["ReservedRoomType"] + "_" + d["ArrivalDateMonth"])
+inter_room_segment = interaction("RoomSegment", lambda d: d["ReservedRoomType"] + "_" + d["MarketSegment"])
+inter_room_guests = interaction("RoomGuests",lambda d: d["ReservedRoomType"] + "_" + d["TotalGuests"].clip(upper=4).astype(str),)
+inter_room_nights = interaction("RoomNights",lambda d: d["ReservedRoomType"] + "_" + d["TotalNights"].clip(upper=7).astype(str),)
+inter_segment_customer = interaction("SegmentCustomer", lambda d: d["MarketSegment"] + "_" + d["CustomerType"])
+inter_deposit_customer = interaction("DepositCustomer", lambda d: d["DepositType"] + "_" + d["CustomerType"])
 
 def all_variants():
     v = []
-
     def add(name, test, build, options=None, note=""):
         v.append(Variant(name, test, build, options or {}, note))
 
@@ -446,7 +430,8 @@ def all_variants():
     add("sanity_add_IsCanceled", "T15_sanity", add_back("IsCanceled"))
     add("sanity_add_ReservationStatus", "T15_sanity", add_back("ReservationStatus"))
 
-    index = {x.name: x for x in v} #dict each variant name with its object
+    #connect variants to combos
+    index = {x.name: x for x in v} #dict:each variant name with its object
     for cname, parts in COMBOS.items(): #name of combo, parts of it
         missing = [p for p in parts if p not in index]
         if missing: #prevents from creating combination using variant doesn't exist
@@ -456,7 +441,7 @@ def all_variants():
             options.update(index[p].options) #collect all options from diff variants to apply
         index[cname] = Variant(
             cname,
-            "C_combinations", #unpack diff variants to apply them seq with buil
+            "C_combinations", #unpack diff variants to apply them seq with build
             combine_builders(*[index[p].build for p in parts]),
             options,
             " + ".join(parts),
@@ -470,7 +455,7 @@ def build_variant(variant, train, test, raw_parts):
 def check_variant(name, tr, te):
     if set(tr.columns) != set(te.columns):
         raise ValueError(f"{name}: train and test columns do not match.")
-    if tr.isna().sum().sum() > 0:
+    if tr.isna().sum().sum() > 0:#for each row in col foe all col
         raise ValueError(f"{name}: missing values in train.")
     if te.isna().sum().sum() > 0:
         raise ValueError(f"{name}: missing values in test.")

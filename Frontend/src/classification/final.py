@@ -24,7 +24,8 @@ MODEL_FILE = ARTIFACT_DIR / "cancel_model.joblib"
 SUMMARY_FILE = OUT_DIR / "selected_model.json"
 
 
-
+# Reads the CV results CSV of each model (made earlier by the "train" command)
+# and stacks them into one 12-row table (3 models × 4 configs).
 def load_comparison():
     tables = []
     for spec in ALL_MODELS.values():
@@ -37,7 +38,8 @@ def load_comparison():
     table.to_csv(OUT_DIR / "model_comparison.csv", index=False)
     return table
 
-
+# Grouped bar chart: for each model, 4 bars (baseline, tuned_1, tuned_2, tuned_3)
+# showing CV F1. Shows visually how much tuning helped.
 def plot_comparison(table):
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     pivot = table.pivot(index="model", columns="config", values="cv_f1")
@@ -53,7 +55,8 @@ def plot_comparison(table):
     plt.close()
 
 
-
+#returns all 6 test metrics.
+# Accuracy, precision, recall and F1 need a yes/no prediction (threshold 0.5);
 def test_metrics(y, proba):
     pred = (proba >= DECISION_THRESHOLD).astype(int)
     return {"test_accuracy": accuracy_score(y, pred),
@@ -63,7 +66,7 @@ def test_metrics(y, proba):
             "test_roc_auc": roc_auc_score(y, proba),
             "test_pr_auc": average_precision_score(y, proba)}
 
-
+# Confusion matrix
 def plot_confusion(y, proba, name):
     pred = (proba >= DECISION_THRESHOLD).astype(int)
     cm = confusion_matrix(y, pred)
@@ -82,7 +85,9 @@ def plot_confusion(y, proba, name):
         .to_csv(OUT_DIR / "test_confusion_matrix.csv")
     return cm
 
-
+# Two side-by-side plots for all 3 models on the test set:
+# left = ROC curve (diagonal = random guess), right = precision-recall curve
+# (dashed line = cancellation rate = no-skill level).
 def plot_curves(y, probas):
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2))
     for name, p in probas.items():
@@ -102,12 +107,15 @@ def plot_curves(y, probas):
     plt.close(fig)
 
 
-
+# Runs the whole final stage in 5 steps (marked below).
 def run_final():
+    # --- Step 1: load and plot all CV results ---
     table = load_comparison()
     plot_comparison(table)
 
-
+    # --- Step 2: pick the best config per model, and the overall winner ---
+    # Sort by CV F1, keep the top row of each model → 3 rows. The first row is
+    # the winner. This is decided on CV ONLY, never on the test set.
     best_rows = (table.sort_values(f"cv_{SELECTION_METRIC}", ascending=False)
                       .groupby("model", sort=False).head(1).reset_index(drop=True))
     winner = best_rows.iloc[0]
@@ -116,11 +124,14 @@ def run_final():
           .round(4).to_string(index=False))
     print(f"\nSELECTED (highest CV {SELECTION_METRIC}): {winner['model']} / {winner['config']}")
 
-
+    # --- Step 3: load the data ---
+    # Same split as training. clean_params = values learned from train
+    # (e.g. most frequent MarketSegment), needed later for prediction.
     train, test, clean_params = prepare_data(verbose=False)
     X_tr, y_tr = to_xy(train)
     X_te, y_te = to_xy(test)
 
+    # --- Step 4: retrain each model's best config on all train, evaluate on test once ---
     specs = {s.NAME: s for s in ALL_MODELS.values()}
     test_rows, probas, fitted = [], {}, {}
     for row in best_rows.itertuples():
@@ -145,7 +156,9 @@ def run_final():
     plot_curves(y_te, probas)
     print("\nconfusion matrix of the selected model (rows=true, cols=pred):\n", cm)
 
-
+    # --- Step 5: save the winning model + a readable summary ---
+    # The bundle holds everything predict.py needs: the trained pipeline AND the
+    # cleaning params, so new bookings are cleaned exactly like the training data.
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     win_test = test_table[test_table.selected].iloc[0].to_dict()
     bundle = {
