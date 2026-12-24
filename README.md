@@ -2,6 +2,8 @@
 
 Repository: https://github.com/Elsamasemo/MLprojectTeam2
 
+Submitted commit SHA: `4aed59133fb0d5256f533130f34f3a15c57c9cd9`
+
 ## Project Status
 
 The project includes classification and clustering contributions.
